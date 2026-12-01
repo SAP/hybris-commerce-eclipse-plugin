@@ -18,13 +18,17 @@ package com.hybris.yps.hyeclipse.typesystem;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 
+import org.eclipse.core.runtime.ILogListener;
 import org.junit.Assert;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
+import com.hybris.hyeclipse.commons.Activator;
 import com.hybris.hyeclipse.commons.typesystem.TypeSystemRepository;
 import com.hybris.hyeclipse.commons.typesystem.TypeSystemSnapshot;
 import com.hybris.hyeclipse.commons.typesystem.YAttributeDescriptor;
@@ -88,6 +92,24 @@ public class TypeSystemRepositoryTest {
 		final TypeSystemRepository blocked = new TypeSystemRepository(temporary.newFile("blocked"));
 		Assert.assertThrows(IOException.class, () -> blocked.save(home, original));
 		Assert.assertTrue(blocked.peek(home).getTypes().isEmpty());
+	}
+
+	@Test
+	public void logsRepositoryLocationOnInitialization() throws Exception {
+		final File state = temporary.newFolder("logged-state");
+		final List<String> messages = new ArrayList<>();
+		final ILogListener listener = (status, plugin) -> messages.add(status.getMessage());
+		final Activator activator = Activator.getDefault();
+		Assert.assertNotNull(activator);
+		activator.getLog().addLogListener(listener);
+		try {
+			new TypeSystemRepository(state);
+		} finally {
+			activator.getLog().removeLogListener(listener);
+		}
+		final String expectedLocation = state.toPath().resolve("type-system").toString();
+		Assert.assertTrue("Expected repository location to be logged",
+				messages.stream().anyMatch(message -> message.contains(expectedLocation)));
 	}
 
 	private static TypeSystemSnapshot snapshot(final String code) {
