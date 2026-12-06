@@ -32,6 +32,7 @@ public final class TypeSystemSnapshot {
 		for (final YType type : types) {
 			if (byCode.put(type.getCode(), type) != null) {
 				throw new IllegalArgumentException("Duplicate Commerce type code: " + type.getCode());
+				// TODO if there is a duplicate commerce type code, it should be raised as an error in eclipse ide
 			}
 		}
 		this.types = Collections.unmodifiableMap(byCode);
