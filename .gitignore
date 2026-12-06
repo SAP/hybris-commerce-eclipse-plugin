@@ -9,6 +9,8 @@
 .metals
 .vscode
 /site/
+/_site/
+/.jekyll-cache/
 /docs-history.bundle
 /.venv-docs/
 __pycache__/
