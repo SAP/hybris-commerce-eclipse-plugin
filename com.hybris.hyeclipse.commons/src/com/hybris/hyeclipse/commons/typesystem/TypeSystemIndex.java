@@ -28,13 +28,18 @@ import org.eclipse.core.runtime.IStatus;
 import org.eclipse.core.runtime.OperationCanceledException;
 import org.eclipse.core.runtime.Status;
 import org.eclipse.core.runtime.jobs.Job;
+import org.eclipse.debug.core.DebugPlugin;
+import org.eclipse.debug.core.ILaunch;
+import org.eclipse.debug.core.ILaunchConfiguration;
+import org.eclipse.debug.core.ILaunchesListener2;
 
 import com.hybris.hyeclipse.commons.Activator;
 import com.hybris.hyeclipse.commons.Constants;
 
 /** Lifecycle owner for non-blocking IDE lookups and coalesced post-build indexing. */
-public final class TypeSystemIndex implements IResourceChangeListener {
+public final class TypeSystemIndex implements IResourceChangeListener, ILaunchesListener2 {
 	private static final long REFRESH_DELAY_MILLIS = 300;
+	private static final String ANT_LAUNCH_CONFIGURATION_TYPE = "org.eclipse.ant.AntLaunchConfigurationType"; //$NON-NLS-1$
 	private final IWorkspace workspace;
 	private final TypeSystemRepository repository;
 	private final Job refreshJob;
@@ -64,6 +69,9 @@ public final class TypeSystemIndex implements IResourceChangeListener {
 		if (!active) {
 			active = true;
 			workspace.addResourceChangeListener(this, IResourceChangeEvent.POST_BUILD);
+			if (DebugPlugin.getDefault() != null) {
+				DebugPlugin.getDefault().getLaunchManager().addLaunchListener(this);
+			}
 			refreshJob.schedule();
 		}
 	}
@@ -72,6 +80,9 @@ public final class TypeSystemIndex implements IResourceChangeListener {
 	public synchronized void stop() {
 		active = false;
 		workspace.removeResourceChangeListener(this);
+		if (DebugPlugin.getDefault() != null) {
+			DebugPlugin.getDefault().getLaunchManager().removeLaunchListener(this);
+		}
 		refreshJob.cancel();
 	}
 
@@ -103,6 +114,47 @@ public final class TypeSystemIndex implements IResourceChangeListener {
 	public void resourceChanged(final IResourceChangeEvent event) {
 		if (event.getType() == IResourceChangeEvent.POST_BUILD) {
 			requestRefresh();
+		}
+	}
+
+	@Override
+	public void launchesRemoved(final ILaunch[] launches) {
+		// unused
+	}
+
+	@Override
+	public void launchesAdded(final ILaunch[] launches) {
+		// unused
+	}
+
+	@Override
+	public void launchesChanged(final ILaunch[] launches) {
+		// unused
+	}
+
+	@Override
+	public void launchesTerminated(final ILaunch[] launches) {
+		for (final ILaunch launch : launches) {
+			if (isAntLaunch(launch)) {
+				requestRefresh();
+				return;
+			}
+		}
+	}
+
+	private static boolean isAntLaunch(final ILaunch launch) {
+		if (launch == null) {
+			return false;
+		}
+		final ILaunchConfiguration config = launch.getLaunchConfiguration();
+		if (config == null) {
+			return false;
+		}
+		try {
+			return config.getType() != null
+					&& ANT_LAUNCH_CONFIGURATION_TYPE.equals(config.getType().getIdentifier());
+		} catch (CoreException e) {
+			return false;
 		}
 	}
 
