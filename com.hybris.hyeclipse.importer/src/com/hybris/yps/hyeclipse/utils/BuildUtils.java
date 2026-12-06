@@ -77,7 +77,6 @@ public class BuildUtils {
 			cfg = cfg + "_" + projectName;
 		}
 		try {
-
 			ILaunchConfiguration launchCfg = getLaunchConfig(cfg);
 			if (launchCfg == null) {
 				if (cfg.contains(PLATFORM_BUILD_CONFIG)) {
@@ -101,11 +100,12 @@ public class BuildUtils {
 
 		} catch (CoreException e) {
 			throw new InvocationTargetException(e);
+		} finally {
+			if (isAutoBuildEnabled) {
+				enableAutoBuild(true);
+			}			
 		}
 
-		if (isAutoBuildEnabled) {
-			enableAutoBuild(true);
-		}
 	}
 
 	/**

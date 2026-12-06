@@ -29,8 +29,10 @@ import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IMarker;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.CoreException;
+import org.eclipse.core.runtime.IPath;
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.IStatus;
+import org.eclipse.core.runtime.Path;
 import org.eclipse.core.runtime.Status;
 import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.jface.action.Action;
@@ -92,6 +94,7 @@ public class TypeSystemView extends ViewPart {
 	private Action refreshAction;
 	private Action collapseAllAction;
 	private Action openDefinitionAction;
+	private Action openJavaClassAction;
 	private String currentFilter = ""; //$NON-NLS-1$
 
 	@Override
@@ -165,6 +168,13 @@ public class TypeSystemView extends ViewPart {
 				navigateToSelection(treeViewer.getSelection());
 			}
 		};
+
+		openJavaClassAction = new Action(TypeSystemMessages.TypeSystemView_openJavaClassAction) {
+			@Override
+			public void run() {
+				openJavaSource(treeViewer.getSelection());
+			}
+		};
 	}
 
 	private void contributeToToolBar() {
@@ -180,6 +190,7 @@ public class TypeSystemView extends ViewPart {
 			@Override
 			public void menuAboutToShow(final IMenuManager manager) {
 				if (!treeViewer.getSelection().isEmpty()) {
+					manager.add(openJavaClassAction);
 					manager.add(openDefinitionAction);
 				}
 			}
@@ -247,6 +258,70 @@ public class TypeSystemView extends ViewPart {
 		};
 		job.setUser(true);
 		job.schedule();
+	}
+
+	private void openJavaSource(final ISelection selection) {
+		if (!(selection instanceof IStructuredSelection)) {
+			return;
+		}
+		final Object element = ((IStructuredSelection) selection).getFirstElement();
+		if (element == null) {
+			return;
+		}
+
+		final String sourcePath;
+		final int sourceLine;
+		final String className;
+		if (element instanceof YType) {
+			final YType type = (YType) element;
+			sourcePath = type.getSourcePath();
+			sourceLine = type.getSourceLine();
+			className = type.getJavaClassName();
+		} else if (element instanceof AttributeNode) {
+			final YAttributeDescriptor descriptor = ((AttributeNode) element).descriptor;
+			sourcePath = descriptor.getSourcePath();
+			sourceLine = descriptor.getSourceLine();
+			className = descriptor.getDeclaringClass();
+		} else {
+			return;
+		}
+
+		if (sourcePath == null || sourcePath.isEmpty()) {
+			setStatusMessage(NLS.bind(TypeSystemMessages.TypeSystemView_javaSourceNotFound, className));
+			return;
+		}
+		final IPath path;
+		try {
+			path = Path.fromPortableString(sourcePath);
+		} catch (IllegalArgumentException e) {
+			setStatusMessage(NLS.bind(TypeSystemMessages.TypeSystemView_javaSourceNotFound, className));
+			return;
+		}
+		if (!path.isAbsolute() || path.segmentCount() == 0) {
+			setStatusMessage(NLS.bind(TypeSystemMessages.TypeSystemView_javaSourceNotFound, className));
+			return;
+		}
+		final IFile javaFile = ResourcesPlugin.getWorkspace().getRoot().getFile(path);
+		if (!javaFile.isAccessible()) {
+			setStatusMessage(NLS.bind(TypeSystemMessages.TypeSystemView_javaSourceNotFound, className));
+			return;
+		}
+
+		try {
+			final IEditorPart editor = IDE.openEditor(getSite().getPage(), javaFile);
+			if (editor instanceof ITextEditor) {
+				final ITextEditor textEditor = (ITextEditor) editor;
+				final IDocument document = textEditor.getDocumentProvider().getDocument(textEditor.getEditorInput());
+				if (document != null && sourceLine > 0 && sourceLine <= document.getNumberOfLines()) {
+					final IRegion region = document.getLineInformation(sourceLine - 1);
+					textEditor.selectAndReveal(region.getOffset(), region.getLength());
+				}
+			}
+			setStatusMessage(null);
+		} catch (CoreException | BadLocationException e) {
+			Activator.logError(TypeSystemMessages.TypeSystemView_openJavaSourceError, e);
+			setStatusMessage(TypeSystemMessages.TypeSystemView_openJavaSourceError);
+		}
 	}
 
 	private void asyncStatus(final String message) {
