@@ -86,6 +86,7 @@ public final class GeneratedModelScanner {
 		folder.refreshLocal(IResource.DEPTH_INFINITE, monitor);
 		if (!folder.exists()) {
 			throw new IOException("The imported platform has no accessible bootstrap/gensrc directory");
+			// TODO if bootstrap/gensrc directory is empty, create a warning alert box and notify user to trigger build to start indexing
 		}
 		final Map<String, SourceModel> models = new TreeMap<>();
 		folder.accept(resource -> {
@@ -197,13 +198,13 @@ public final class GeneratedModelScanner {
 	private static Map<String, YAttributeDescriptor> attributes(final SourceModel model,
 			final Map<String, SourceModel> models, final Map<String, Map<String, YAttributeDescriptor>> cache)
 			throws IOException {
-		if (cache.containsKey(model.className)) {
-			final Map<String, YAttributeDescriptor> cached = cache.get(model.className);
-			if (cached == null) {
-				throw new IOException("Cyclic attribute inheritance: " + model.className);
-			}
-			return cached;
-		}
+//		if (cache.containsKey(model.className)) {
+//			final Map<String, YAttributeDescriptor> cached = cache.get(model.className);
+//			if (cached == null) {
+//				throw new IOException("Cyclic attribute inheritance: " + model.className);
+//			}
+//			return cached;
+//		}
 		cache.put(model.className, null);
 		final Map<String, YAttributeDescriptor> result = new TreeMap<>();
 		final SourceModel parent = models.get(model.superClass);
@@ -212,9 +213,9 @@ public final class GeneratedModelScanner {
 		}
 		final Set<String> getters = new HashSet<>();
 		for (final AccessorSource accessor : model.accessors) {
-			if (!TypeSystemConstants.ACCESSOR_CLASS.equals(resolveName(accessor.annotationName, model, models))) {
-				continue;
-			}
+//			if (!TypeSystemConstants.ACCESSOR_CLASS.equals(resolveName(accessor.annotationName, model, models))) {
+//				continue;
+//			}
 			final String name = constant(accessor.qualifier, model, models, new HashSet<>());
 			if (name == null || name.isBlank()) {
 				throw new IOException("Cannot resolve Accessor qualifier in " + model.className);

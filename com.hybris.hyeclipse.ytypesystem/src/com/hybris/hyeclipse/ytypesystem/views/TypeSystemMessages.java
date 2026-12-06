@@ -28,10 +28,13 @@ public final class TypeSystemMessages extends NLS {
 	public static String TypeSystemView_refreshAction;
 	public static String TypeSystemView_collapseAllAction;
 	public static String TypeSystemView_openDefinitionAction;
+	public static String TypeSystemView_openJavaClassAction;
 	public static String TypeSystemView_locateJobTitle;
 	public static String TypeSystemView_definitionNotFound;
 	public static String TypeSystemView_platformUnavailable;
 	public static String TypeSystemView_openEditorError;
+	public static String TypeSystemView_javaSourceNotFound;
+	public static String TypeSystemView_openJavaSourceError;
 
 	static {
 		NLS.initializeMessages(BUNDLE_NAME, TypeSystemMessages.class);
