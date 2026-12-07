@@ -41,6 +41,10 @@ public class ImpexCompletionTest {
 		Assert.assertEquals(new Position(0, 21), edit.getRange().getEnd());
 		Assert.assertEquals("Product", edit.getNewText());
 		Assert.assertEquals(Arrays.asList("Catalog", "CatalogVersion", "Category", "Product"), labels("INSERT |"));
+		Assert.assertEquals(Arrays.asList("Catalog", "CatalogVersion", "Category", "Product"),
+				labels("INSERT_UPDATE |"));
+		Assert.assertEquals(Arrays.asList("catalogVersion", "code", "name", "supercategories", "uid"),
+				labels("INSERT_UPDATE Product;|"));
 	}
 
 	@Test

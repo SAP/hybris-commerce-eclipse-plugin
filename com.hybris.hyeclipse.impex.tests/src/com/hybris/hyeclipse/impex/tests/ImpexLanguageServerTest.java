@@ -150,6 +150,8 @@ public class ImpexLanguageServerTest {
 			Assert.assertTrue(capabilities.getDocumentFormattingProvider().getLeft());
 			Assert.assertTrue(capabilities.getDocumentRangeFormattingProvider().getLeft());
 			Assert.assertNotNull(capabilities.getCompletionProvider());
+			Assert.assertTrue(capabilities.getCompletionProvider().getTriggerCharacters().contains(" "));
+			Assert.assertTrue(capabilities.getCompletionProvider().getTriggerCharacters().contains(";"));
 			Assert.assertTrue(capabilities.getDefinitionProvider().getLeft());
 			Assert.assertTrue(capabilities.getHoverProvider().getLeft());
 			Assert.assertTrue(capabilities.getDocumentSymbolProvider().getLeft());
