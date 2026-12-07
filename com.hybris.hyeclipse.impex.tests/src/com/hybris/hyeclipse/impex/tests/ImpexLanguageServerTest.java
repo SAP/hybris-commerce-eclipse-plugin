@@ -20,6 +20,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
+import java.util.logging.Handler;
+import java.util.logging.Level;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
 
 import org.eclipse.jface.text.Document;
 import org.eclipse.lsp4e.VersionedEdits;
@@ -101,6 +105,40 @@ public class ImpexLanguageServerTest {
 				Assert.assertEquals(changed, document.get());
 			}
 		}
+	}
+
+	@Test
+	public void defaultConstructorWarnsWhenTypeCatalogIsEmpty() {
+		final Logger logger = Logger.getLogger(ImpexLanguageServer.class.getName());
+		final LogRecord[] warning = new LogRecord[1];
+		final Handler handler = new Handler() {
+			@Override
+			public void publish(final LogRecord record) {
+				if (record.getLevel().equals(Level.WARNING)) {
+					warning[0] = record;
+				}
+			}
+
+			@Override
+			public void flush() {
+			}
+
+			@Override
+			public void close() throws SecurityException {
+			}
+		};
+		final boolean useParentHandlers = logger.getUseParentHandlers();
+		logger.setUseParentHandlers(false);
+		logger.addHandler(handler);
+		try (final ImpexLanguageServer server = new ImpexLanguageServer()) {
+			Assert.assertNotNull(server);
+		} finally {
+			logger.removeHandler(handler);
+			logger.setUseParentHandlers(useParentHandlers);
+		}
+
+		Assert.assertNotNull(warning[0]);
+		Assert.assertTrue(warning[0].getMessage().contains("TypeCatalog is empty"));
 	}
 
 	@Test
