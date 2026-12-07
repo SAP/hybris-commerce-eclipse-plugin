@@ -45,7 +45,6 @@ public final class TypeSystemIndex implements IResourceChangeListener, ILaunches
 	private final Job refreshJob;
 	private boolean active;
 	private String initializedHome;
-	private boolean refreshRequested;
 
 	/**
 	 * @param workspace owning workspace
@@ -86,11 +85,18 @@ public final class TypeSystemIndex implements IResourceChangeListener, ILaunches
 		refreshJob.cancel();
 	}
 
-	/** @return latest snapshot without parsing, disk I/O or blocking the UI */
+	/**
+	 * @return latest known snapshot, restoring the persisted snapshot on its first lookup without
+	 *         parsing generated sources or waiting for a background scan
+	 */
 	public TypeSystemSnapshot getSnapshot() {
 		final IProject platform = platform();
-		return platform.isOpen() && platform.getLocation() != null
-				? repository.peek(platform.getLocation().toFile()) : TypeSystemSnapshot.empty();
+		if (!platform.isOpen() || platform.getLocation() == null) {
+			return TypeSystemSnapshot.empty();
+		}
+		final String home = platform.getLocation().toOSString();
+		restoreSnapshotIfNeeded(platform, home);
+		return repository.peek(platform.getLocation().toFile());
 	}
 
 	/**
@@ -105,7 +111,6 @@ public final class TypeSystemIndex implements IResourceChangeListener, ILaunches
 	/** Schedules a complete replacement scan after import or a build. */
 	public synchronized void requestRefresh() {
 		if (active) {
-			refreshRequested = true;
 			refreshJob.schedule(REFRESH_DELAY_MILLIS);
 		}
 	}
@@ -162,14 +167,25 @@ public final class TypeSystemIndex implements IResourceChangeListener, ILaunches
 		return workspace.getRoot().getProject(Constants.PLATFROM);
 	}
 
+	private void restoreSnapshotIfNeeded(final IProject platform, final String home) {
+		synchronized (this) {
+			if (home.equals(initializedHome)) {
+				return;
+			}
+			try {
+				repository.load(platform.getLocation().toFile());
+			} catch (IOException e) {
+				Activator.logError("Could not restore type index; rebuilding from generated sources", e);
+			}
+			initializedHome = home;
+		}
+	}
+
 	private IStatus update(final IProgressMonitor monitor) {
-		final boolean scan;
 		synchronized (this) {
 			if (!active) {
 				return Status.CANCEL_STATUS;
 			}
-			scan = refreshRequested;
-			refreshRequested = false;
 		}
 		final IProject platform = platform();
 		if (!platform.isOpen() || platform.getLocation() == null) {
@@ -177,15 +193,8 @@ public final class TypeSystemIndex implements IResourceChangeListener, ILaunches
 		}
 		try {
 			final String home = platform.getLocation().toOSString();
-			if (!home.equals(initializedHome) && !scan) {
-				try {
-					// Publish saved data first, then reconcile with current sources without blocking consumers.
-					repository.load(platform.getLocation().toFile());
-					initializedHome = home;
-				} catch (IOException e) {
-					Activator.logError("Could not restore type index; rebuilding from generated sources", e);
-				}
-			}
+			// Restore saved types before scanning so consumers can use them during the refresh.
+			restoreSnapshotIfNeeded(platform, home);
 			final IFolder generated =
 					platform.getFolder(TypeSystemConstants.GENERATED_SOURCE_DIRECTORY);
 			if (!generated.exists() && (generated.getLocation() == null
