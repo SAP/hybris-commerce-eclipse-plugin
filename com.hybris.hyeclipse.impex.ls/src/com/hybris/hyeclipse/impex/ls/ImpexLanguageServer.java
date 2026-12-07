@@ -76,6 +76,7 @@ public final class ImpexLanguageServer
 	private static final int MAX_PENDING_REQUESTS = 8;
 	private final Map<String, DocumentSnapshot> documents = new ConcurrentHashMap<>();
 	private final Set<CompletableFuture<?>> pending = ConcurrentHashMap.newKeySet();
+	/** Queried for each metadata request so the editor sees index updates without reopening the file. */
 	private final TypeSystemProvider types;
 	private final ThreadPoolExecutor executor = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
 			new ArrayBlockingQueue<>(MAX_PENDING_REQUESTS), runnable -> {

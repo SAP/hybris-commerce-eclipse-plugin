@@ -17,6 +17,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.eclipse.core.resources.IFile;
@@ -112,6 +113,30 @@ public class WorkspaceTypeSystemProviderTest {
 		final WorkspaceTypeSystemProvider empty = new WorkspaceTypeSystemProvider(workspace, TypeSystemSnapshot::empty);
 		Assert.assertSame(TypeCatalog.empty(), empty.getCatalog(uri(document)));
 		Assert.assertSame(TypeCatalog.empty(), empty.getCatalog(uri(document)));
+	}
+
+	@Test
+	public void lazilyUsesTheLatestSnapshotForAnAlreadyOpenDocument() throws Exception {
+		final AtomicReference<TypeSystemSnapshot> latest = new AtomicReference<>();
+		final AtomicInteger lookups = new AtomicInteger();
+		final WorkspaceTypeSystemProvider lazy = new WorkspaceTypeSystemProvider(workspace, () -> {
+			lookups.incrementAndGet();
+			return latest.get();
+		});
+		Assert.assertEquals(0, lookups.get());
+		final String text = "INSERT Product;";
+		final String documentUri = uri(document);
+		try (final ImpexLanguageServer server = new ImpexLanguageServer(lazy)) {
+			server.didOpen(new DidOpenTextDocumentParams(new TextDocumentItem(documentUri, "impex", 1, text)));
+			final CompletionParams params = new CompletionParams(new TextDocumentIdentifier(documentUri),
+					new Position(0, text.length()));
+			Assert.assertTrue(server.completion(params).get(5, TimeUnit.SECONDS).getRight().getItems().isEmpty());
+
+			latest.set(snapshot("updated"));
+			Assert.assertEquals("updated", server.completion(params).get(5, TimeUnit.SECONDS).getRight().getItems()
+					.getFirst().getLabel());
+		}
+		Assert.assertTrue(lookups.get() > 0);
 	}
 
 	@Test

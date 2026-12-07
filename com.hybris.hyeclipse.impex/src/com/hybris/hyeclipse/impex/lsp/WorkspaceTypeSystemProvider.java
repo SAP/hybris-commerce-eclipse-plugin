@@ -40,19 +40,23 @@ public final class WorkspaceTypeSystemProvider implements TypeSystemProvider {
 	private TypeSystemSnapshot previous;
 	private TypeCatalog cached = TypeCatalog.empty();
 
-	/** Uses the shared, non-blocking generated-model index. */
+	/** Uses the shared generated-model index, restoring persisted data lazily on demand. */
 	public WorkspaceTypeSystemProvider() {
-		this(ResourcesPlugin.getWorkspace(), () -> Activator.getDefault() == null ? TypeSystemSnapshot.empty()
-				: Activator.getDefault().getTypeSystemIndex().getSnapshot());
+		this(ResourcesPlugin.getWorkspace(), WorkspaceTypeSystemProvider::latestSnapshot);
 	}
 
 	/**
 	 * @param workspace owning workspace
-	 * @param snapshots non-blocking supplier of the indexed platform's latest snapshot
+	 * @param snapshots supplier of the indexed platform's latest snapshot, queried when a document requests types
 	 */
 	public WorkspaceTypeSystemProvider(final IWorkspace workspace, final Supplier<TypeSystemSnapshot> snapshots) {
 		this.workspace = workspace;
 		this.snapshots = snapshots;
+	}
+
+	private static TypeSystemSnapshot latestSnapshot() {
+		final Activator activator = Activator.getDefault();
+		return activator == null ? TypeSystemSnapshot.empty() : activator.getTypeSystemIndex().getSnapshot();
 	}
 
 	@Override

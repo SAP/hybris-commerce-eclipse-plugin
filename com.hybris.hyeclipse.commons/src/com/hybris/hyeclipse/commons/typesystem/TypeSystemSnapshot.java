@@ -24,6 +24,7 @@ import java.util.TreeMap;
 
 /** Read-only type index published atomically to all consumers. */
 public final class TypeSystemSnapshot {
+	private static final TypeSystemSnapshot EMPTY = new TypeSystemSnapshot(Collections.emptyList());
 	private final Map<String, YType> types;
 
 	/** @param types source-derived model types */
@@ -40,7 +41,7 @@ public final class TypeSystemSnapshot {
 
 	/** @return empty snapshot for unavailable or not-yet-indexed projects */
 	public static TypeSystemSnapshot empty() {
-		return new TypeSystemSnapshot(Collections.emptyList());
+		return EMPTY;
 	}
 
 	/** @return types sorted by type code */
