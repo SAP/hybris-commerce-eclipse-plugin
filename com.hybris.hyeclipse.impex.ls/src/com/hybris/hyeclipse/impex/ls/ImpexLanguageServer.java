@@ -23,6 +23,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
+import java.util.logging.Logger;
 
 import org.eclipse.lsp4j.CompletionItem;
 import org.eclipse.lsp4j.CompletionList;
@@ -71,6 +72,7 @@ import com.hybris.hyeclipse.impex.ls.types.TypeSystemProvider;
 public final class ImpexLanguageServer
 		implements LanguageServer, TextDocumentService, WorkspaceService, LanguageClientAware, AutoCloseable {
 
+	private static final Logger LOGGER = Logger.getLogger(ImpexLanguageServer.class.getName());
 	private static final int MAX_PENDING_REQUESTS = 8;
 	private final Map<String, DocumentSnapshot> documents = new ConcurrentHashMap<>();
 	private final Set<CompletableFuture<?>> pending = ConcurrentHashMap.newKeySet();
@@ -96,6 +98,7 @@ public final class ImpexLanguageServer
 	/** Creates syntax-only services for hosts without a type-system adapter. */
 	public ImpexLanguageServer() {
 		this(uri -> TypeCatalog.empty());
+		LOGGER.warning("No TypeSystemProvider configured; TypeCatalog is empty."); //$NON-NLS-1$
 	}
 
 	/** @param types document-scoped metadata provider, queried only on the analysis worker */
