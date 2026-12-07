@@ -129,7 +129,7 @@ public final class ImpexLanguageServer
 		capabilities.setDocumentFormattingProvider(true);
 		capabilities.setDocumentRangeFormattingProvider(true);
 		capabilities.setCompletionProvider(new CompletionOptions(false,
-				Arrays.asList(";", "(", "[", ",", ".", "$", "="))); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$ //$NON-NLS-6$ //$NON-NLS-7$
+				Arrays.asList(" ", ";", "(", "[", ",", ".", "$", "="))); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$ //$NON-NLS-6$ //$NON-NLS-7$ //$NON-NLS-8$
 		capabilities.setDefinitionProvider(true);
 		capabilities.setHoverProvider(true);
 		capabilities.setDocumentSymbolProvider(true);
