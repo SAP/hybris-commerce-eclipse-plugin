@@ -31,8 +31,6 @@ Content assist (**Ctrl+Space**) now offers operation/type names, inherited
 attributes, nested reference attributes, header/column modifiers, supported modifier
 values, and macros defined earlier in the document. Definition hyperlinks resolve
 indexed type/attribute declarations to their generated Java sources.
-See the [content-assist guide](../docs/dev/impex/content-assist.md) for examples,
-the complete proposal inventory, limitations, and offline/versioned package use.
 
 Indexed proposals are limited to workspace files in the Commerce tree belonging to
 the open project named `platform`. Other/unindexed roots, external extensions, and

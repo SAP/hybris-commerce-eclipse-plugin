@@ -4,8 +4,6 @@
 
 Documentation is maintained as Markdown in `README.md` and `docs/`. Edit these source
 files directly; there is no separate documentation build or dependency setup.
-The ImpEx content-assist reference is an exception with a small versioned ZIP package;
-see its [packaging and fallback instructions](impex/content-assist.md#package-versions-and-offline-use).
 
 GitHub Pages is configured to publish the repository from `master` through the
 `Deploy static content to Pages` workflow. The published site also hosts the Eclipse
