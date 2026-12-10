@@ -9,7 +9,10 @@
  ******************************************************************************/
 package com.hybris.hyeclipse.impex.tests;
 
+import java.io.ByteArrayInputStream;
+import java.io.InputStream;
 import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.ConcurrentModificationException;
 import java.util.List;
@@ -57,12 +60,30 @@ import org.junit.Assert;
 import org.junit.Test;
 
 import com.hybris.hyeclipse.impex.ls.ImpexLanguageServer;
+import com.hybris.hyeclipse.impex.ls.types.HoverDocumentation;
+import com.hybris.hyeclipse.impex.ls.types.TypeCatalog;
 import com.hybris.hyeclipse.impex.lsp.ImpexConnectionProvider;
 
 public class ImpexLanguageServerTest {
 
 	private static final String URI = "file:///impex-test.impex";
 	private static final String SOURCE = "INSERT T;a;b\n;x;value\n";
+
+	@Test
+	public void hoverRequestsUseTheSuppliedDocumentationSnapshot() throws Exception {
+		final String content;
+		try (InputStream input = HoverDocumentation.class.getResourceAsStream("hover-documentation.properties")) {
+			content = new String(input.readAllBytes(), StandardCharsets.UTF_8)
+					.replace("INSERT creates new items.", "Customized operation documentation.");
+		}
+		final HoverDocumentation documentation = HoverDocumentation.read(
+				new ByteArrayInputStream(content.getBytes(StandardCharsets.UTF_8)));
+		try (ImpexLanguageServer server = new ImpexLanguageServer(uri -> TypeCatalog.empty(), () -> documentation)) {
+			open(server, 1, "INSERT Product;code");
+			Assert.assertTrue(server.hover(new HoverParams(new TextDocumentIdentifier(URI), new Position(0, 2)))
+					.get(5, TimeUnit.SECONDS).getContents().getRight().getValue().contains("Customized operation"));
+		}
+	}
 
 	@Test
 	public void lsp4eAppliesFormattingAsOneUndoableChange() throws Exception {
@@ -258,6 +279,9 @@ public class ImpexLanguageServerTest {
 				Assert.assertEquals(4, remote.getTextDocumentService().completion(new CompletionParams(
 						new TextDocumentIdentifier(URI), new Position(0, 0))).get(5, TimeUnit.SECONDS)
 						.getRight().getItems().size());
+				Assert.assertTrue(remote.getTextDocumentService().hover(new HoverParams(new TextDocumentIdentifier(URI),
+						new Position(0, 2))).get(5, TimeUnit.SECONDS).getContents().getRight().getValue()
+						.contains("INSERT creates new items"));
 				Assert.assertTrue(remote.getTextDocumentService().definition(new DefinitionParams(
 						new TextDocumentIdentifier(URI), new Position(0, 1))).get(5, TimeUnit.SECONDS).getLeft().isEmpty());
 				remote.getTextDocumentService().didChange(new DidChangeTextDocumentParams(
