@@ -9,21 +9,25 @@
  *******************************************************************************/
 package com.hybris.hyeclipse.impex.ls.types;
 
-import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.InputStreamReader;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Properties;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
-/** Immutable, versioned plain-text descriptions used by ImpEx hover. */
+/** Immutable, versioned Markdown descriptions used by ImpEx hover. */
 public final class HoverDocumentation {
 
 	private static final int MAX_BYTES = 256 * 1024;
+	private static final Pattern VERSION = Pattern.compile("\\A<!-- impex-hover-version: ([0-9]+) -->\\s*\\n"); //$NON-NLS-1$
+	private static final Pattern ENTRY = Pattern.compile("(?m)^<!-- impex-hover: ([a-z0-9._-]+) -->[ \\t]*$"); //$NON-NLS-1$
 	private final long version;
 	private final Map<String, String> entries;
 
@@ -34,7 +38,7 @@ public final class HoverDocumentation {
 
 	/** Loads the catalog packaged in the language-server bundle. */
 	public static HoverDocumentation bundled() {
-		try (InputStream input = HoverDocumentation.class.getResourceAsStream("hover-documentation.properties")) { //$NON-NLS-1$
+		try (InputStream input = HoverDocumentation.class.getResourceAsStream("hover-documentation.md")) { //$NON-NLS-1$
 			if (input == null) {
 				throw new IllegalStateException("Bundled hover documentation is missing"); //$NON-NLS-1$
 			}
@@ -44,35 +48,53 @@ public final class HoverDocumentation {
 		}
 	}
 
-	/** Reads and validates a bounded UTF-8 properties catalog. */
+	/** Reads and validates a bounded UTF-8 Markdown catalog. */
 	public static HoverDocumentation read(final InputStream input) throws IOException {
 		final byte[] bytes = input.readNBytes(MAX_BYTES + 1);
 		if (bytes.length > MAX_BYTES) {
 			throw new IOException("Hover documentation exceeds size limit"); //$NON-NLS-1$
 		}
-		final Properties properties = new Properties();
 		try {
-			properties.load(new InputStreamReader(new ByteArrayInputStream(bytes), StandardCharsets.UTF_8));
-			final long version = Long.parseLong(properties.getProperty("version", "")); //$NON-NLS-1$ //$NON-NLS-2$
+			final String text = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+					.onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString()
+					.replace("\r\n", "\n"); //$NON-NLS-1$ //$NON-NLS-2$
+			final Matcher versionHeader = VERSION.matcher(text);
+			if (!versionHeader.find()) {
+				throw new IllegalArgumentException("Missing documentation version"); //$NON-NLS-1$
+			}
+			final long version = Long.parseLong(versionHeader.group(1));
 			if (version < 1) {
 				throw new IllegalArgumentException("Invalid version"); //$NON-NLS-1$
 			}
 			final Map<String, String> entries = new HashMap<>();
-			for (final String key : properties.stringPropertyNames()) {
-				if (!"version".equals(key)) { //$NON-NLS-1$
-					final String value = properties.getProperty(key).trim();
-					if (!key.equals(key.toLowerCase(Locale.ROOT)) || value.isEmpty() || value.length() > 2048) {
-						throw new IllegalArgumentException("Invalid documentation entry"); //$NON-NLS-1$
+			final Matcher marker = ENTRY.matcher(text);
+			int start = versionHeader.end();
+			String key = null;
+			while (marker.find()) {
+				if (key == null) {
+					if (!text.substring(start, marker.start()).trim().isEmpty()) {
+						throw new IllegalArgumentException("Unexpected text before first entry"); //$NON-NLS-1$
 					}
-					entries.put(key, value);
+				} else {
+					add(entries, key, text.substring(start, marker.start()));
 				}
+				key = marker.group(1);
+				start = marker.end();
 			}
-			if (entries.isEmpty()) {
+			if (key == null) {
 				throw new IllegalArgumentException("Empty documentation catalog"); //$NON-NLS-1$
 			}
+			add(entries, key, text.substring(start));
 			return new HoverDocumentation(version, entries);
-		} catch (final IllegalArgumentException e) {
+		} catch (final IllegalArgumentException | CharacterCodingException e) {
 			throw new IOException("Invalid hover documentation catalog", e); //$NON-NLS-1$
+		}
+	}
+
+	private static void add(final Map<String, String> entries, final String key, final String content) {
+		final String value = content.trim();
+		if (value.isEmpty() || value.length() > 2048 || entries.putIfAbsent(key, value) != null) {
+			throw new IllegalArgumentException("Invalid or duplicate documentation entry"); //$NON-NLS-1$
 		}
 	}
 

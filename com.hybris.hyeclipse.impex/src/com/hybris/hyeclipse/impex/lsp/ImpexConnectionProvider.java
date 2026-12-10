@@ -53,7 +53,7 @@ public final class ImpexConnectionProvider implements StreamConnectionProvider {
 			documentation = new HoverDocumentationRepository();
 			try {
 				documentation.start(Platform.getStateLocation(Platform.getBundle("com.hybris.hyeclipse.impex")) //$NON-NLS-1$
-						.toFile().toPath().resolve("hover-documentation.properties")); //$NON-NLS-1$
+						.toFile().toPath().resolve("hover-documentation.md")); //$NON-NLS-1$
 			} catch (final IllegalStateException e) {
 				// Workspaces without a writable state location retain bundled documentation.
 			}

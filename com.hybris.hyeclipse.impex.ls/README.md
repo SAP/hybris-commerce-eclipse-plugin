@@ -54,12 +54,18 @@ or execute scripts.
 - Hover shows indexed type/attribute details, the current/latest earlier macro
   source definition, or bundled documentation for operation keywords, header
   and column modifiers, and supported modifier values. Definitions are not
-  evaluated. Content is bounded to about 2 Ki UTF-16 units and sent as plain text,
-  not interpreted Markdown/HTML.
-- The versioned catalog is `src/com/hybris/hyeclipse/impex/ls/types/hover-documentation.properties`.
-  Increment its positive integer `version` when publishing changes. Keys are
-  case-insensitive operation/header/column/value identifiers, and descriptions
-  are UTF-8 plain text. The Eclipse host starts with the bundled catalog, restores
+  evaluated. Content is bounded to about 2 Ki UTF-16 units. Catalog entries are
+  returned in the client's first supported format (Markdown or plain text); when
+  no format is advertised their Markdown source is sent as plain text.
+  Document-derived type, attribute and macro information is always plain text,
+  never interpreted as markup.
+- The versioned catalog is `src/com/hybris/hyeclipse/impex/ls/types/hover-documentation.md`.
+  Increment the positive integer in `<!-- impex-hover-version: 2 -->` when
+  publishing changes. Each `<!-- impex-hover: key -->` marker starts a multiline
+  UTF-8 Markdown entry; keys are lowercase operation/header/column/value identifiers.
+  Entries may contain links to SAP documentation and external resources; links
+  are rendered by the client and are not fetched by the language server. The
+  Eclipse host starts with the bundled catalog, restores
   a newer complete cache if available, and checks the project Pages copy once per
   server connection on a background job. Only newer catalogs containing all
   bundled keys are accepted; bad, unavailable or incompatible downloads leave
