@@ -9,6 +9,9 @@ or execute scripts.
 
 ## Completion and navigation policy
 
+For the user-facing completion inventory and examples, see the versioned
+[ImpEx editor content-assist guide](../docs/dev/impex/content-assist.md).
+
 - Context-specific operation/type names, inherited attributes, nested/collection
   references, explicit type paths, header/column modifiers, boolean/collection-mode
   values, and earlier document-local macro definitions.
