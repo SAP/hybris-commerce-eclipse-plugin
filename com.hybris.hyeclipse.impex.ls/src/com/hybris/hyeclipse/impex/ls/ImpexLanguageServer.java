@@ -48,6 +48,7 @@ import org.eclipse.lsp4j.InitializeParams;
 import org.eclipse.lsp4j.InitializeResult;
 import org.eclipse.lsp4j.Location;
 import org.eclipse.lsp4j.LocationLink;
+import org.eclipse.lsp4j.MarkupKind;
 import org.eclipse.lsp4j.PositionEncodingKind;
 import org.eclipse.lsp4j.PublishDiagnosticsParams;
 import org.eclipse.lsp4j.ServerCapabilities;
@@ -92,6 +93,7 @@ public final class ImpexLanguageServer
 	private final Set<String> dirtyDiagnostics = new LinkedHashSet<>();
 	private boolean diagnosticsRunning;
 	private volatile boolean hierarchicalSymbols;
+	private volatile boolean markdownHover;
 	private final ThreadPoolExecutor diagnosticExecutor = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
 			new ArrayBlockingQueue<>(1), runnable -> {
 				final Thread thread = new Thread(runnable, "ImpEx diagnostics"); //$NON-NLS-1$
@@ -133,6 +135,17 @@ public final class ImpexLanguageServer
 
 	@Override
 	public CompletableFuture<InitializeResult> initialize(final InitializeParams params) {
+		markdownHover = false;
+		if (params.getCapabilities() != null && params.getCapabilities().getTextDocument() != null
+				&& params.getCapabilities().getTextDocument().getHover() != null
+				&& params.getCapabilities().getTextDocument().getHover().getContentFormat() != null) {
+			for (final String format : params.getCapabilities().getTextDocument().getHover().getContentFormat()) {
+				if (MarkupKind.MARKDOWN.equals(format) || MarkupKind.PLAINTEXT.equals(format)) {
+					markdownHover = MarkupKind.MARKDOWN.equals(format);
+					break;
+				}
+			}
+		}
 		hierarchicalSymbols = params.getCapabilities() != null && params.getCapabilities().getTextDocument() != null
 				&& params.getCapabilities().getTextDocument().getDocumentSymbol() != null
 				&& Boolean.TRUE.equals(params.getCapabilities().getTextDocument().getDocumentSymbol()
@@ -284,7 +297,7 @@ public final class ImpexLanguageServer
 		return request(uri, null, (snapshot, cancelled) -> {
 			final TypeCatalog catalog = types.getCatalog(uri);
 			final Hover hover = new ImpexLanguageFeatures().hover(snapshot.text, params.getPosition(), catalog,
-					documentation.get(), cancelled);
+					documentation.get(), markdownHover, cancelled);
 			return types.getCatalog(uri) == catalog ? hover : null;
 		});
 	}

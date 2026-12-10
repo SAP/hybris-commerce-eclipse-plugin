@@ -239,6 +239,12 @@ public final class ImpexLanguageFeatures {
 	/** Returns hover information using the supplied immutable documentation snapshot. */
 	public Hover hover(final String text, final Position position, final TypeCatalog catalog,
 			final HoverDocumentation documentation, final BooleanSupplier cancelled) {
+		return hover(text, position, catalog, documentation, false, cancelled);
+	}
+
+	/** Returns catalog Markdown when supported; document-derived text remains plain text. */
+	public Hover hover(final String text, final Position position, final TypeCatalog catalog,
+			final HoverDocumentation documentation, final boolean markdown, final BooleanSupplier cancelled) {
 		if (text.length() > ImpexCsvScanner.MAX_DOCUMENT_LENGTH || cancelled.getAsBoolean()) {
 			return null;
 		}
@@ -253,11 +259,15 @@ public final class ImpexLanguageFeatures {
 		}
 		final Context context = context(text, offset, records, catalog);
 		String description = null;
+		boolean catalogContent = false;
 		if (context.area == Area.OPERATION) {
 			description = documentation.get("operation." + context.token.text); //$NON-NLS-1$
+			catalogContent = true;
 		} else if (context.area == Area.MODIFIER) {
 			description = documentation.get((context.headerModifier ? "header." : "column.") + context.token.text); //$NON-NLS-1$ //$NON-NLS-2$
+			catalogContent = true;
 		} else if (context.area == Area.VALUE && context.modifier != null) {
+			catalogContent = true;
 			if ("mode".equalsIgnoreCase(context.modifier)) { //$NON-NLS-1$
 				description = documentation.get("value.mode." + context.token.text); //$NON-NLS-1$
 			} else if (BOOLEAN_MODIFIERS.stream().anyMatch(name -> name.equalsIgnoreCase(context.modifier))) {
@@ -303,7 +313,8 @@ public final class ImpexLanguageFeatures {
 			}
 			description = description.substring(0, end) + Messages.truncated;
 		}
-		return new Hover(new MarkupContent(MarkupKind.PLAINTEXT, description),
+		return new Hover(new MarkupContent(catalogContent && markdown ? MarkupKind.MARKDOWN : MarkupKind.PLAINTEXT,
+				description),
 				new Range(positions.positionAt(context.token.start), positions.positionAt(context.token.end)));
 	}
 

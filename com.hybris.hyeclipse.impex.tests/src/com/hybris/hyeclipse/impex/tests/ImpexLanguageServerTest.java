@@ -31,6 +31,7 @@ import java.util.logging.Logger;
 import org.eclipse.jface.text.Document;
 import org.eclipse.lsp4e.VersionedEdits;
 import org.eclipse.lsp4j.CompletionParams;
+import org.eclipse.lsp4j.ClientCapabilities;
 import org.eclipse.lsp4j.DefinitionParams;
 import org.eclipse.lsp4j.DidChangeTextDocumentParams;
 import org.eclipse.lsp4j.DidCloseTextDocumentParams;
@@ -40,12 +41,15 @@ import org.eclipse.lsp4j.DocumentRangeFormattingParams;
 import org.eclipse.lsp4j.DocumentSymbolParams;
 import org.eclipse.lsp4j.FormattingOptions;
 import org.eclipse.lsp4j.HoverParams;
+import org.eclipse.lsp4j.HoverCapabilities;
 import org.eclipse.lsp4j.InitializeParams;
+import org.eclipse.lsp4j.MarkupKind;
 import org.eclipse.lsp4j.Position;
 import org.eclipse.lsp4j.PublishDiagnosticsParams;
 import org.eclipse.lsp4j.Range;
 import org.eclipse.lsp4j.ServerCapabilities;
 import org.eclipse.lsp4j.TextDocumentContentChangeEvent;
+import org.eclipse.lsp4j.TextDocumentClientCapabilities;
 import org.eclipse.lsp4j.TextDocumentIdentifier;
 import org.eclipse.lsp4j.TextDocumentItem;
 import org.eclipse.lsp4j.TextDocumentSyncKind;
@@ -72,7 +76,7 @@ public class ImpexLanguageServerTest {
 	@Test
 	public void hoverRequestsUseTheSuppliedDocumentationSnapshot() throws Exception {
 		final String content;
-		try (InputStream input = HoverDocumentation.class.getResourceAsStream("hover-documentation.properties")) {
+		try (InputStream input = HoverDocumentation.class.getResourceAsStream("hover-documentation.md")) {
 			content = new String(input.readAllBytes(), StandardCharsets.UTF_8)
 					.replace("INSERT creates new items.", "Customized operation documentation.");
 		}
@@ -82,6 +86,35 @@ public class ImpexLanguageServerTest {
 			open(server, 1, "INSERT Product;code");
 			Assert.assertTrue(server.hover(new HoverParams(new TextDocumentIdentifier(URI), new Position(0, 2)))
 					.get(5, TimeUnit.SECONDS).getContents().getRight().getValue().contains("Customized operation"));
+		}
+	}
+
+	@Test
+	public void markdownHoverIsNegotiatedAndPreservesDocumentTextAsPlainText() throws Exception {
+		try (ImpexLanguageServer server = new ImpexLanguageServer()) {
+			final HoverCapabilities hover = new HoverCapabilities();
+			hover.setContentFormat(Arrays.asList(MarkupKind.MARKDOWN, MarkupKind.PLAINTEXT));
+			final TextDocumentClientCapabilities text = new TextDocumentClientCapabilities();
+			text.setHover(hover);
+			final ClientCapabilities capabilities = new ClientCapabilities();
+			capabilities.setTextDocument(text);
+			final InitializeParams params = new InitializeParams();
+			params.setCapabilities(capabilities);
+			server.initialize(params).get();
+			open(server, 1, "$macro=<script>\nINSERT Product;code[unique=true]\n;id;$macro");
+			final org.eclipse.lsp4j.Hover modifier = server.hover(new HoverParams(new TextDocumentIdentifier(URI),
+					new Position(1, 21))).get(5, TimeUnit.SECONDS);
+			Assert.assertEquals(MarkupKind.MARKDOWN, modifier.getContents().getRight().getKind());
+			Assert.assertTrue(modifier.getContents().getRight().getValue().contains("\n\n[SAP Commerce"));
+			Assert.assertTrue(modifier.getContents().getRight().getValue().contains("https://help.sap.com/"));
+			final org.eclipse.lsp4j.Hover macro = server.hover(new HoverParams(new TextDocumentIdentifier(URI),
+					new Position(2, 6))).get(5, TimeUnit.SECONDS);
+			Assert.assertEquals(MarkupKind.PLAINTEXT, macro.getContents().getRight().getKind());
+			Assert.assertTrue(macro.getContents().getRight().getValue().contains("<script>"));
+			hover.setContentFormat(Arrays.asList(MarkupKind.PLAINTEXT, MarkupKind.MARKDOWN));
+			server.initialize(params).get();
+			Assert.assertEquals(MarkupKind.PLAINTEXT, server.hover(new HoverParams(new TextDocumentIdentifier(URI),
+					new Position(1, 21))).get(5, TimeUnit.SECONDS).getContents().getRight().getKind());
 		}
 	}
 
@@ -263,7 +296,15 @@ public class ImpexLanguageServerTest {
 						.setExecutorService(executor).create();
 				listening = launcher.startListening();
 				final LanguageServer remote = launcher.getRemoteProxy();
-				Assert.assertNotNull(remote.initialize(new InitializeParams()).get(5, TimeUnit.SECONDS));
+				final HoverCapabilities hoverCapabilities = new HoverCapabilities();
+				hoverCapabilities.setContentFormat(Arrays.asList(MarkupKind.MARKDOWN));
+				final TextDocumentClientCapabilities textCapabilities = new TextDocumentClientCapabilities();
+				textCapabilities.setHover(hoverCapabilities);
+				final ClientCapabilities capabilities = new ClientCapabilities();
+				capabilities.setTextDocument(textCapabilities);
+				final InitializeParams initialize = new InitializeParams();
+				initialize.setCapabilities(capabilities);
+				Assert.assertNotNull(remote.initialize(initialize).get(5, TimeUnit.SECONDS));
 				remote.getTextDocumentService().didOpen(new DidOpenTextDocumentParams(
 						new TextDocumentItem(URI, "impex", 1, SOURCE)));
 				final List<? extends TextEdit> edits = remote.getTextDocumentService().formatting(formatting())
@@ -282,6 +323,9 @@ public class ImpexLanguageServerTest {
 				Assert.assertTrue(remote.getTextDocumentService().hover(new HoverParams(new TextDocumentIdentifier(URI),
 						new Position(0, 2))).get(5, TimeUnit.SECONDS).getContents().getRight().getValue()
 						.contains("INSERT creates new items"));
+				Assert.assertEquals(MarkupKind.MARKDOWN, remote.getTextDocumentService().hover(
+						new HoverParams(new TextDocumentIdentifier(URI), new Position(0, 2)))
+						.get(5, TimeUnit.SECONDS).getContents().getRight().getKind());
 				Assert.assertTrue(remote.getTextDocumentService().definition(new DefinitionParams(
 						new TextDocumentIdentifier(URI), new Position(0, 1))).get(5, TimeUnit.SECONDS).getLeft().isEmpty());
 				remote.getTextDocumentService().didChange(new DidChangeTextDocumentParams(

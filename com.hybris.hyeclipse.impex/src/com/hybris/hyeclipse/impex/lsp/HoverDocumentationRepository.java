@@ -30,7 +30,7 @@ public final class HoverDocumentationRepository implements AutoCloseable {
 
 	private static final int MAX_BYTES = 256 * 1024;
 	private static final String REMOTE = "https://mikolayek.github.io/hybris-commerce-eclipse-plugin/" //$NON-NLS-1$
-			+ "com.hybris.hyeclipse.impex.ls/src/com/hybris/hyeclipse/impex/ls/types/hover-documentation.properties"; //$NON-NLS-1$
+			+ "com.hybris.hyeclipse.impex.ls/src/com/hybris/hyeclipse/impex/ls/types/hover-documentation.md"; //$NON-NLS-1$
 	private final HoverDocumentation bundled = HoverDocumentation.bundled();
 	private volatile HoverDocumentation current = bundled;
 	private volatile boolean closed;
