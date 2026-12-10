@@ -1,4 +1,4 @@
-.PHONY: all build test package clean verify reuse
+.PHONY: all build test package docs-package clean verify reuse
 
 # Java environment configuration
 # Default to existing JAVA_HOME or auto-detect installed JDK 21
@@ -26,6 +26,10 @@ verify:
 # Build p2 update site package
 package:
 	$(MVN) clean package -DskipTests
+
+# Build the versioned ImpEx content-assist documentation archive and manifest.
+docs-package:
+	python3 docs/dev/impex/package-content-assist.py
 
 # Clean target
 clean:
