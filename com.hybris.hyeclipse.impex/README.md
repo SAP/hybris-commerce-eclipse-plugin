@@ -39,8 +39,11 @@ types. The index is reused and refreshed by the existing background indexing job
 Quoted/continued headers and macro-expanded header structures are not yet resolved
 for type assistance. See the [language-service policy](../com.hybris.hyeclipse.impex.ls/README.md).
 
-Hover now shows generated model/attribute details and the source of macro definitions
-without evaluating them. The Outline lists header and macro declarations. Confirmed
+Hover shows generated model/attribute details, the source of macro definitions,
+and versioned documentation for operation keywords, modifiers, and supported
+modifier values. The bundled catalog works offline; a background check may load a
+newer published catalog. See the [hover policy](../com.hybris.hyeclipse.impex.ls/README.md).
+The Outline lists header and macro declarations. Confirmed
 CSV quote errors appear as diagnostics and clear after correction or document close.
 Unknown types/macros and runtime-dependent import behavior are not reported as errors.
 

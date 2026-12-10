@@ -23,6 +23,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
 import java.util.logging.Logger;
 
 import org.eclipse.lsp4j.CompletionItem;
@@ -62,6 +63,7 @@ import org.eclipse.lsp4j.services.TextDocumentService;
 import org.eclipse.lsp4j.services.WorkspaceService;
 
 import com.hybris.hyeclipse.impex.ls.format.ImpexFormatter;
+import com.hybris.hyeclipse.impex.ls.types.HoverDocumentation;
 import com.hybris.hyeclipse.impex.ls.types.ImpexDocumentAnalysis;
 import com.hybris.hyeclipse.impex.ls.types.ImpexLanguageFeatures;
 import com.hybris.hyeclipse.impex.ls.types.ImpexLanguageFeatures.SourceTarget;
@@ -78,6 +80,7 @@ public final class ImpexLanguageServer
 	private final Set<CompletableFuture<?>> pending = ConcurrentHashMap.newKeySet();
 	/** Queried for each metadata request so the editor sees index updates without reopening the file. */
 	private final TypeSystemProvider types;
+	private final Supplier<HoverDocumentation> documentation;
 	private final ThreadPoolExecutor executor = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
 			new ArrayBlockingQueue<>(MAX_PENDING_REQUESTS), runnable -> {
 				final Thread thread = new Thread(runnable, "ImpEx language analysis"); //$NON-NLS-1$
@@ -104,7 +107,18 @@ public final class ImpexLanguageServer
 
 	/** @param types document-scoped metadata provider, queried only on the analysis worker */
 	public ImpexLanguageServer(final TypeSystemProvider types) {
+		this(types, bundledDocumentation());
+	}
+
+	private static Supplier<HoverDocumentation> bundledDocumentation() {
+		final HoverDocumentation bundled = HoverDocumentation.bundled();
+		return () -> bundled;
+	}
+
+	/** @param types document-scoped types; @param documentation immutable hover documentation snapshots */
+	public ImpexLanguageServer(final TypeSystemProvider types, final Supplier<HoverDocumentation> documentation) {
 		this.types = types;
+		this.documentation = documentation;
 	}
 
 	private static final class DocumentSnapshot {
@@ -269,7 +283,8 @@ public final class ImpexLanguageServer
 		final String uri = params.getTextDocument().getUri();
 		return request(uri, null, (snapshot, cancelled) -> {
 			final TypeCatalog catalog = types.getCatalog(uri);
-			final Hover hover = new ImpexLanguageFeatures().hover(snapshot.text, params.getPosition(), catalog, cancelled);
+			final Hover hover = new ImpexLanguageFeatures().hover(snapshot.text, params.getPosition(), catalog,
+					documentation.get(), cancelled);
 			return types.getCatalog(uri) == catalog ? hover : null;
 		});
 	}

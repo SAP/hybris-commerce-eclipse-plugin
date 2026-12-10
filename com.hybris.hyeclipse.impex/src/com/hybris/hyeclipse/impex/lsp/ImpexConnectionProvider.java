@@ -20,6 +20,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
+import org.eclipse.core.runtime.Platform;
 import org.eclipse.lsp4e.server.StreamConnectionProvider;
 import org.eclipse.lsp4j.jsonrpc.Launcher;
 import org.eclipse.lsp4j.services.LanguageClient;
@@ -35,6 +36,7 @@ public final class ImpexConnectionProvider implements StreamConnectionProvider {
 	private PipedInputStream serverInput;
 	private PipedOutputStream serverOutput;
 	private ImpexLanguageServer server;
+	private HoverDocumentationRepository documentation;
 	private ExecutorService transport;
 	private Future<?> listening;
 
@@ -48,7 +50,14 @@ public final class ImpexConnectionProvider implements StreamConnectionProvider {
 			serverOutput = new PipedOutputStream(input);
 			serverInput = new PipedInputStream(PIPE_BUFFER_SIZE);
 			output = new PipedOutputStream(serverInput);
-			server = new ImpexLanguageServer(new WorkspaceTypeSystemProvider());
+			documentation = new HoverDocumentationRepository();
+			try {
+				documentation.start(Platform.getStateLocation(Platform.getBundle("com.hybris.hyeclipse.impex")) //$NON-NLS-1$
+						.toFile().toPath().resolve("hover-documentation.properties")); //$NON-NLS-1$
+			} catch (final IllegalStateException e) {
+				// Workspaces without a writable state location retain bundled documentation.
+			}
+			server = new ImpexLanguageServer(new WorkspaceTypeSystemProvider(), documentation::get);
 			transport = Executors.newFixedThreadPool(2, runnable -> {
 				final Thread thread = new Thread(runnable, "ImpEx LSP transport"); //$NON-NLS-1$
 				thread.setDaemon(true);
@@ -106,6 +115,10 @@ public final class ImpexConnectionProvider implements StreamConnectionProvider {
 		// Unblock pipe writers before taking the server lock during shutdown.
 		if (server != null) {
 			server.close();
+		}
+		if (documentation != null) {
+			documentation.close();
+			documentation = null;
 		}
 		if (transport != null) {
 			transport.shutdownNow();

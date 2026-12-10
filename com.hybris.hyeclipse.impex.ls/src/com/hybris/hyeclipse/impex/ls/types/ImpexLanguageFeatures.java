@@ -44,6 +44,7 @@ public final class ImpexLanguageFeatures {
 
 	private static final int MAX_PROPOSALS = 200;
 	private static final int MAX_HOVER_TEXT = 2048;
+	private static final HoverDocumentation BUNDLED_DOCUMENTATION = HoverDocumentation.bundled();
 	static final Pattern MODE = Pattern.compile("(?i)^\\s*(INSERT_UPDATE|INSERT|UPDATE|REMOVE)(?:\\s+|$)"); //$NON-NLS-1$
 	static final Pattern MACRO = Pattern.compile("^\\s*(\\$[\\w-]+)\\s*="); //$NON-NLS-1$
 	private static final List<String> OPERATIONS = Arrays.asList("INSERT", "INSERT_UPDATE", "REMOVE", "UPDATE"); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$
@@ -228,10 +229,16 @@ public final class ImpexLanguageFeatures {
 	 * @param position requested UTF-16 position
 	 * @param catalog document-scoped metadata
 	 * @param cancelled cancellation/stale-document predicate
-	 * @return plain-text type, attribute, or macro information; null for unknown contexts
+	 * @return plain-text syntax documentation or type, attribute, or macro information; null for unknown contexts
 	 */
 	public Hover hover(final String text, final Position position, final TypeCatalog catalog,
 			final BooleanSupplier cancelled) {
+		return hover(text, position, catalog, BUNDLED_DOCUMENTATION, cancelled);
+	}
+
+	/** Returns hover information using the supplied immutable documentation snapshot. */
+	public Hover hover(final String text, final Position position, final TypeCatalog catalog,
+			final HoverDocumentation documentation, final BooleanSupplier cancelled) {
 		if (text.length() > ImpexCsvScanner.MAX_DOCUMENT_LENGTH || cancelled.getAsBoolean()) {
 			return null;
 		}
@@ -246,7 +253,17 @@ public final class ImpexLanguageFeatures {
 		}
 		final Context context = context(text, offset, records, catalog);
 		String description = null;
-		if (context.area == Area.TYPE) {
+		if (context.area == Area.OPERATION) {
+			description = documentation.get("operation." + context.token.text); //$NON-NLS-1$
+		} else if (context.area == Area.MODIFIER) {
+			description = documentation.get((context.headerModifier ? "header." : "column.") + context.token.text); //$NON-NLS-1$ //$NON-NLS-2$
+		} else if (context.area == Area.VALUE && context.modifier != null) {
+			if ("mode".equalsIgnoreCase(context.modifier)) { //$NON-NLS-1$
+				description = documentation.get("value.mode." + context.token.text); //$NON-NLS-1$
+			} else if (BOOLEAN_MODIFIERS.stream().anyMatch(name -> name.equalsIgnoreCase(context.modifier))) {
+				description = documentation.get("value.boolean." + context.token.text); //$NON-NLS-1$
+			}
+		} else if (context.area == Area.TYPE) {
 			final Type type = catalog.getType(context.token.text);
 			if (type != null) {
 				description = NLS.bind(Messages.typeHover, type.getCode(), type.getJavaClass());
