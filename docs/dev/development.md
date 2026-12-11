@@ -2,189 +2,22 @@
 
 ## Documentation website
 
-The documentation site uses MkDocs with Material. `README.md` supplies the homepage;
-the remaining pages and images come from `docs/`. Do not maintain a separate `docs/index.md`.
-Navigation and site settings are in the root `mkdocs.yml`.
+Documentation is maintained as Markdown in `README.md` and `docs/`. Edit these source
+files directly; there is no separate documentation build or dependency setup.
 
-Documentation tracks plugin release tags rather than a separate version counter.
-See [Documentation and plugin versioning](versioning.md) for update policy,
-release alignment, and how to read documentation for an installed version.
-
-From the repository root, use Python 3.13 and an isolated environment:
-
-```bash
-python3 -m venv .venv-docs
-source .venv-docs/bin/activate
-python -m pip install -r tools/docs/requirements.txt
-python -m unittest discover -s tools/docs -p 'test_*.py'
-python -m mkdocs serve --strict
-```
-
-Open the local URL printed by MkDocs. README and documentation changes trigger a rebuild.
-For a production build and internal link/image validation, run:
-
-```bash
-python -m mkdocs build --strict
-```
-
-The generated `site/` directory and virtual environment are ignored by Git.
-Operational files such as Sonar scripts and Docker configuration are not published.
-External links are not checked by the strict build.
-
-### GitHub Pages deployment
-
-In repository **Settings → Pages**, select **GitHub Actions** as the source.
-Allow `master` and release tags matching `v*` in the `github-pages` environment's
-deployment rules if that environment restricts branches/tags. The workflow still
-rejects manual publication from other branches and validates release tag versions.
-The Documentation and Eclipse update site workflow validates pull requests without deploying them and publishes
-documentation or `updatesite/` changes pushed to `master`. Published GitHub releases also trigger
-archiving of their tagged documentation. To rebuild or backfill a release, run the workflow from
-the Actions tab with `master` selected; optionally provide `release_tag=vX.Y.Z`.
-Manual runs on other branches cannot deploy.
-
-The public site is https://mikolayek.github.io/hybris-commerce-eclipse-plugin/; its root redirects to the latest working docs.
-The same deployment also hosts the Eclipse p2 repository at
+GitHub Pages is configured to publish the repository from `master` through the
+`Deploy static content to Pages` workflow. The published site also hosts the Eclipse
+p2 repository at
 https://mikolayek.github.io/hybris-commerce-eclipse-plugin/updates/latest/.
 
-### Versioned documentation
+Documentation is reviewed and released with the plugin. See
+[Documentation and plugin versioning](versioning.md) for release alignment and how
+to read documentation for an installed version.
 
-Mike stores generated snapshots on `docs-versions`; Material displays its version selector.
-`latest` redirects to `development`, while release snapshots use full `X.Y.Z` directories.
-See [Documentation and plugin versioning](versioning.md) for eligibility and archival policy.
-
-The build wrapper creates the combined Pages artifact at `site/`, validates its links,
-and adds one byte-preserved installer repository at `/updates/latest/`. It never pushes
-branches itself. CI exports `docs-history.bundle` and only the trusted deployment job
-pushes generated history, without force-pushing or changing source branches.
-
-For local multi-version preview, activate the documentation environment and run:
-
-```bash
-python tools/docs/versioned_site.py
-mike serve --branch docs-versions
-```
-
-These commands create local history commits but do not push or deploy. `mike serve`
-previews documentation history only; the canonical p2 files are added to the assembled
-`site/` artifact. `mkdocs serve` remains the live, single-version source preview.
-Do not use `mike deploy --push` as a separate Pages publisher: that would omit the installer files.
-
-### Eclipse p2 hosting
-
-The post-build hook copies the committed `updatesite/latest` repository (currently a
-symlink to `updatesite/neon`) into `site/updates/latest/` as ordinary files.
-It validates compressed metadata consistency, referenced artifacts, sizes, and available
-SHA-256/SHA-512 checksums before publishing. Artifact bytes and signatures are preserved.
-Finder files and other files not referenced by the repository are excluded.
-
-Documentation and p2 files are uploaded as one Pages artifact. Do not add a second
-Pages deployment workflow: deploying only one of them would remove the other.
-No Java build runs during Pages publication; updating Java source does not publish
-an unsigned snapshot. Follow the release steps below to update the committed repository.
-
-To preview the repository locally, run `python -m mkdocs serve --strict` and use
-the printed local base URL followed by `updates/latest/` in Eclipse's installer.
-Run the documentation test command above to verify the combined artifact before merging.
-
-Material for MkDocs receives critical fixes and security updates until May 5, 2027.
-Reassess the theme/toolchain before that date; Markdown sources remain independent of it.
-
-## Continuous Integration
-
-folder contains docker configuration for sonarqube installation.
-To execute sonar check it is required to run docker installation first
-
-```bash
-docker-compose
-```
-
- or by running shell script in this directory
-
-```bash
-./start-sonar.sh
-```
-
-After running that website will be available on default sonar port [localhost:9000](http://localhost:9000)
-
-## Running Quality Check
-
-To check plugin by sonar, run maven task:
-
-```bash
-mvn clean verify sonar:sonar
-```
-
-Results will be available on your local website
-
-## Java Upgrades with OpenRewrite
-
-[OpenRewrite](https://docs.openrewrite.org/) is used for automated refactoring and source migrations when upgrading target Java versions or applying modern Java recipes across the codebase.
-
-### Running OpenRewrite via Maven
-
-The `rewrite-maven-plugin` can be invoked directly on-demand using the Maven wrapper without modifying `pom.xml`.
-
-#### 1. Dry Run (Preview Changes)
-
-To preview proposed refactorings and generate a patch without modifying files on disk:
-
-```bash
-./mvnw org.openrewrite.maven:rewrite-maven-plugin:dryRun \
-  -Drewrite.recipeArtifactCoordinates=org.openrewrite.recipe:rewrite-migrate-java:RELEASE \
-  -Drewrite.activeRecipes=org.openrewrite.java.migrate.UpgradeToJava21 \
-  -Drewrite.exclusions="**/com.hybris.hyeclipse.emf.beans/**"
-```
-
-The dry run prints a summary of modified files and writes a patch file to `target/site/rewrite/rewrite.patch`.
-
-#### 2. Apply Changes
-
-To apply recipes directly to the source code:
-
-```bash
-./mvnw org.openrewrite.maven:rewrite-maven-plugin:run \
-  -Drewrite.recipeArtifactCoordinates=org.openrewrite.recipe:rewrite-migrate-java:RELEASE \
-  -Drewrite.activeRecipes=org.openrewrite.java.migrate.UpgradeToJava21 \
-  -Drewrite.exclusions="**/com.hybris.hyeclipse.emf.beans/**"
-```
-
-#### 3. Common Recipes
-
-- **Java 21 migration:** `org.openrewrite.java.migrate.UpgradeToJava21`
-- **Java 17 migration:** `org.openrewrite.java.migrate.UpgradeToJava17`
-- **Java version best practices:** `org.openrewrite.java.migrate.JavaVersionBestPractices`
-
-### Important Considerations for this Repository
-
-1. **Exclude EMF Generated Code**:
-   Do **not** apply automated transformations to `com.hybris.hyeclipse.emf.beans/src/`. This code is generated from `model/beans.ecore` and `model/beans.genmodel`. Always pass:
-   ```bash
-   -Drewrite.exclusions="**/com.hybris.hyeclipse.emf.beans/**"
-   ```
-2. **Review Code Style and Project Conventions**:
-   Always inspect the diff (`git diff`) after running recipes. This repository enforces conservative Java features:
-   - Do **not** use `var` (retain explicit types)
-   - Do **not** use pattern matching `instanceof` (use traditional cast-after-check)
-   - Do **not** use records, sealed classes, or text blocks (`"""`)
-   - Preserve 4-space tab indentation and K&R braces
-   Reformat modified files using `eclipse-formatter.xml` or `docs/dev/eclipse-code-style.xml`.
-3. **Update OSGi and Tycho Metadata**:
-   OpenRewrite only modifies Java source files. When upgrading the Java target version, manually update:
-   - Root `pom.xml`: `<maven.compiler.release>`, `<source>`, `<target>`, and `<sonar.java.source>`
-   - `META-INF/MANIFEST.MF` across all bundles: `Bundle-RequiredExecutionEnvironment: JavaSE-<version>` (e.g. `JavaSE-21`)
-   - `Makefile`: `JAVA_HOME` auto-detection logic if bumping minimum runtime version
-4. **Build and Test Verification**:
-   Verify that all OSGi bundles compile and pass tests:
-   ```bash
-   make test
-   make build
-   ```
-
-## Generating Release Notes
-
-Release notes are generated thanks to [gren](https://github.com/github-tools/github-release-notes).
-
+The committed `updatesite/latest` path is the canonical installer repository.
+Updating Java source alone does not publish a new installer snapshot; follow the
+release steps below to update the committed p2 repository and publish it with the
+corresponding release.
 
 ## Releasing a New Version
 

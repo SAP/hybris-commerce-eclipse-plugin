@@ -8,7 +8,6 @@
 !docs/dev/import-and-junit-verification.md
 .metals
 .vscode
-/site/
-/docs-history.bundle
-/.venv-docs/
+/_site/
+/.jekyll-cache/
 __pycache__/

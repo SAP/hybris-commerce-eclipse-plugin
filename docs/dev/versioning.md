@@ -1,45 +1,10 @@
 # Documentation and plugin versioning
 
-Documentation follows the plugin's Git history and release tags. MkDocs/Material
-uses Mike to provide a version selector. There is no independent documentation
-version counter: release directories use the full plugin version, such as `22.11.0`.
-
-## Published documentation versions
-
-| URL suffix | Content |
-| --- | --- |
-| `/` | Redirect to the latest working documentation |
-| `/latest/` | Redirect alias for Development |
-| `/development/` | Latest successful `master` documentation build |
-| `/X.Y.Z/` | Immutable documentation snapshot from release tag `vX.Y.Z` |
-| `/updates/latest/` | Canonical Eclipse installer repository, always copied from committed `master` p2 files |
-
-The selector lists archived releases and **Development**. Development may describe
-unreleased changes; it is not a claim that the installer repository offers those
-features. Each release remains canonical to its own version directory.
-
-Generated HTML and `versions.json` are retained on the reserved `docs-versions`
-branch. The existing Pages workflow publishes versioned documentation and the
-canonical p2 repository together; do not publish a docs-only artifact separately.
-
-## Archive a release
-
-- Publishing a GitHub release runs the documentation workflow against current
-  trusted `master` tooling and archives the release tag's Markdown, README, and navigation.
-- To backfill an existing release, run **Documentation and Eclipse update site**
-  from the Actions tab with `master` selected and `release_tag` set to `vX.Y.Z`.
-  Leave the input blank to update Development only.
-- Eligible tags must contain MkDocs sources and `pom.xml` version `X.Y.Z.RELEASE`.
-  Some older tags predate MkDocs; inspect their source documentation through Git instead.
-- Existing release snapshots are not rebuilt. If a tag has been moved to another
-  commit, the workflow refuses to replace its recorded snapshot.
-- Tag builds never publish that tag's p2 files over `/updates/latest/`. The installer
-  bytes still come from `master`, even when release documentation is added.
-
-Only the trusted Pages deployment job has permission to push generated history.
-Pull requests and manual runs on other branches validate without publishing.
-For a fork, configure `mkdocs.yml`'s `site_url` and `repo_url` for the actual
-publishing repository so canonical and tagged source links point to the correct site.
+Documentation is maintained alongside the plugin source in `README.md` and `docs/`.
+There is no separate documentation version or archive: each source revision, including
+release tags, contains the documentation that was current for that plugin version.
+The current GitHub Pages site reflects the branch and commit most recently published
+by the Pages workflow, so it may include changes not present in an installed release.
 
 ## Version sources
 
@@ -50,8 +15,7 @@ publishing repository so canonical and tagged source links point to the correct 
 | Release version | Synchronized Maven, bundle, and feature metadata | `22.11.1.RELEASE` |
 | Release tag | Git tag identifying the release source and documentation | `v22.11.1` |
 | Installed/distributed version | p2 metadata and release assets | Consult the installed feature or release notes |
-| Development documentation | Latest successful deployment from `master` | May include unreleased changes |
-| Archived documentation | Recorded release-tag source commit | `/22.11.0/` after that tag is archived |
+| Published documentation | README and `docs/` at the deployed commit | May include unreleased changes |
 
 Examples illustrate the naming convention; they do not assign the next release.
 Maintain the existing three-component version sequence. Do not derive a plugin
@@ -70,7 +34,7 @@ releases.
 - Mark features not yet present in a published artifact as **Unreleased**. State
   **Available since X.Y.Z** only after that release has been published.
 - Documentation corrections alone do not require a plugin version bump or a new
-  p2 repository. They can be published from `master` through the existing Pages workflow.
+  p2 repository. They are published from `master` through the Pages workflow.
 - For compatibility-affecting changes, document removed APIs/bundles, replacement
   behavior, user actions, and known limitations. The maintainer chooses the next
   plugin version; the numeric version alone is not a compatibility guarantee.
@@ -89,9 +53,8 @@ Before creating the release tag:
    migration notes against the actual release candidate—not just current source.
 3. Convert applicable **Unreleased** changelog entries into the release section;
    retain genuinely unreleased work under **Unreleased**.
-4. Validate documentation using the commands in
-   [Documentation website](development.md#documentation-website), including the
-   strict MkDocs build and published-resource tests.
+4. Review documentation changes in GitHub's Markdown rendering and check links and
+   images in the changed pages.
 5. Include matching documentation and changelog changes in the source commit
    referenced by the release tag. Publish the artifacts using the
    [release procedure](development.md#releasing-a-new-version).
@@ -103,16 +66,17 @@ release-maintenance branch or a new release.
 
 ## Read documentation for an installed release
 
-The root/latest MkDocs pages represent the latest deployed `master` documentation,
-not necessarily the version offered by `updates/latest/`. Choose the installed
-version from the selector for an archived snapshot. Documentation deployment
-does not build or release Java bundles; p2 publication uses the committed repository.
+The Pages site represents the latest deployed documentation, not necessarily the
+version offered by `updates/latest/`. To inspect the documentation for an installed
+release, select that release's Git tag and browse its `README.md` and `docs/` files.
+Documentation deployment does not build or release Java bundles; p2 publication
+uses the committed repository.
 See [What is published](../installation.md#what-is-published).
 
-For releases not yet archived, or version-specific source documentation, select the release tag on GitHub and
-browse `README.md` and `docs/` in the repository that published the release. A fork's
-tag may not exist in the upstream repository. Locally, inspect tagged files without
-changing the working tree:
+For version-specific source documentation, select the release tag on GitHub and browse
+`README.md` and `docs/` in the repository that published the release. A fork's tag may
+not exist in the upstream repository. Locally, inspect tagged files without changing
+the working tree:
 
 ```bash
 VERSION=22.11.0  # replace with the installed release's tag version

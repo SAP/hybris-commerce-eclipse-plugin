@@ -17,7 +17,7 @@ public interface TypeSystemProvider {
 
 	/**
 	 * @param documentUri open document identity
-	 * @return immutable metadata belonging to this document, or an empty catalog;
+	 * @return latest immutable metadata belonging to this document, or an empty catalog;
 	 *         retain snapshot identity until metadata changes so in-flight results can be checked
 	 */
 	TypeCatalog getCatalog(String documentUri);

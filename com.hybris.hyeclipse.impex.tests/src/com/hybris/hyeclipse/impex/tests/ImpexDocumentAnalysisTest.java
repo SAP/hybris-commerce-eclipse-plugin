@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
 
+import org.eclipse.lsp4j.CompletionItem;
 import org.eclipse.lsp4j.Diagnostic;
 import org.eclipse.lsp4j.DiagnosticSeverity;
 import org.eclipse.lsp4j.DocumentSymbol;
@@ -37,6 +38,37 @@ public class ImpexDocumentAnalysisTest {
 				.getContents().getRight().getValue().contains("Catalog.id"));
 		Assert.assertEquals(new Position(0, 7), hover("INSERT Pro|duct;code").getRange().getStart());
 		Assert.assertEquals(new Position(0, 14), hover("INSERT Pro|duct;code").getRange().getEnd());
+	}
+
+	@Test
+	public void hoversOperationsModifiersAndSupportedValuesFromBundledDocumentation() {
+		for (final String source : new String[] {"INS|ERT Product;code", "INSERT_UPDATE Product[par|allel=true];code",
+				"INSERT Product;code[uni|que=true]", "INSERT Product;code[unique=tr|ue]",
+				"INSERT Product;groups[mode=app|end]", "INSERT Product[disable.interceptor.ty|pes=x];code"}) {
+			final Hover result = hover(source);
+			Assert.assertNotNull(source, result);
+			Assert.assertEquals(MarkupKind.PLAINTEXT, result.getContents().getRight().getKind());
+			Assert.assertFalse(result.getContents().getRight().getValue().isEmpty());
+		}
+		Assert.assertNull(hover("INSERT Product;code[dateformat=yyyy|]"));
+		Assert.assertNull(hover("# INSERT Product;code[uni|que=true]"));
+	}
+
+	@Test
+	public void documentationCoversEveryStaticCompletionProposal() {
+		final ImpexLanguageFeatures features = new ImpexLanguageFeatures();
+		for (final String prefix : new String[] {"", "INSERT Product[", "INSERT Product;code[",
+				"INSERT Product;code[unique=", "INSERT Product;code[mode="}) {
+			final List<CompletionItem> proposals = features.complete(prefix,
+					new Position(0, prefix.length()), TypeCatalog.empty(), () -> false).getItems();
+			Assert.assertFalse(prefix, proposals.isEmpty());
+			for (final CompletionItem proposal : proposals) {
+				final String text = prefix + proposal.getLabel();
+				final Hover result = features.hover(text, new Position(0, text.length() - 1),
+						TypeCatalog.empty(), () -> false);
+				Assert.assertNotNull(text, result);
+			}
+		}
 	}
 
 	@Test

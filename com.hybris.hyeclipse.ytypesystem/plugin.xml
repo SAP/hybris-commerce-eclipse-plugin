@@ -1,6 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <?eclipse version="3.4"?>
 <plugin>
-
-
+   <extension point="org.eclipse.ui.views">
+      <category
+            id="com.hybris.hyeclipse.ytypesystem.category"
+            name="%view_category"/>
+      <view
+            category="com.hybris.hyeclipse.ytypesystem.category"
+            class="com.hybris.hyeclipse.ytypesystem.views.TypeSystemView"
+            id="com.hybris.hyeclipse.ytypesystem.views.TypeSystemView"
+            name="%view_name"
+            restorable="true"/>
+   </extension>
 </plugin>

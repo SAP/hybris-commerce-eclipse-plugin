@@ -2,7 +2,7 @@ Manifest-Version: 1.0
 Bundle-ManifestVersion: 2
 Bundle-Name: Utils
 Bundle-SymbolicName: com.hybris.hyeclipse.commons;singleton:=true
-Bundle-Version: 22.11.1.qualifier
+Bundle-Version: 22.11.1.RELEASE
 Bundle-Activator: com.hybris.hyeclipse.commons.Activator
 Bundle-Vendor: SAP
 Require-Bundle: org.eclipse.ui,
@@ -14,7 +14,8 @@ Require-Bundle: org.eclipse.ui,
  org.eclipse.e4.core.commands,
  org.eclipse.ui.workbench.texteditor,
  org.eclipse.jdt.annotation,
- org.eclipse.jdt.core
+ org.eclipse.jdt.core,
+ org.eclipse.debug.core
 Bundle-RequiredExecutionEnvironment: JavaSE-21
 Bundle-ActivationPolicy: lazy
 Export-Package: com.hybris.hyeclipse.commons,

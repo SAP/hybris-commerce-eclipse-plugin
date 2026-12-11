@@ -33,12 +33,14 @@ import org.eclipse.core.runtime.preferences.IPreferencesService;
 import org.eclipse.core.runtime.preferences.IScopeContext;
 import org.eclipse.core.runtime.preferences.InstanceScope;
 import org.eclipse.debug.core.DebugPlugin;
+import org.eclipse.debug.core.ILaunch;
 import org.eclipse.debug.core.ILaunchConfiguration;
 import org.eclipse.debug.core.ILaunchConfigurationType;
 import org.eclipse.debug.core.ILaunchConfigurationWorkingCopy;
 import org.eclipse.debug.core.ILaunchManager;
 import org.eclipse.jdt.core.IJavaProject;
 import org.eclipse.jdt.core.JavaCore;
+import org.eclipse.jdt.launching.IJavaLaunchConfigurationConstants;
 import org.osgi.service.prefs.BackingStoreException;
 
 import com.hybris.hyeclipse.commons.Constants;
@@ -47,6 +49,8 @@ public class BuildUtils {
 
 	private static final String PLATFORM_BUILD_CONFIG = "yplatform_build";
 	private static final String PLATFORM_CLEAN_BUILD_CONFIG = "yplatform_clean_build";
+	private static final String XPATH_API_EXPORT = "--add-exports=java.xml/com.sun.org.apache.xpath.internal=ALL-UNNAMED";
+	private static final String XPATH_OBJECTS_EXPORT = "--add-exports=java.xml/com.sun.org.apache.xpath.internal.objects=ALL-UNNAMED";
 	
 	private BuildUtils() {
 		// inteded to be empty
@@ -73,7 +77,6 @@ public class BuildUtils {
 			cfg = cfg + "_" + projectName;
 		}
 		try {
-
 			ILaunchConfiguration launchCfg = getLaunchConfig(cfg);
 			if (launchCfg == null) {
 				if (cfg.contains(PLATFORM_BUILD_CONFIG)) {
@@ -83,8 +86,10 @@ public class BuildUtils {
 				}
 			}
 			
-			if (launchCfg != null ) {
-				launchCfg.launch(ILaunchManager.RUN_MODE, monitor);
+			if (launchCfg != null) {
+				launchCfg = addXmlTaskCompatibilityArguments(launchCfg);
+				final ILaunch launch = launchCfg.launch(ILaunchManager.RUN_MODE, monitor);
+				waitForLaunch(launch, monitor);
 			}
 
 			if (cfg.equals(PLATFORM_CLEAN_BUILD_CONFIG)) {
@@ -95,11 +100,12 @@ public class BuildUtils {
 
 		} catch (CoreException e) {
 			throw new InvocationTargetException(e);
+		} finally {
+			if (isAutoBuildEnabled) {
+				enableAutoBuild(true);
+			}			
 		}
 
-		if (isAutoBuildEnabled) {
-			enableAutoBuild(true);
-		}
 	}
 
 	/**
@@ -141,6 +147,34 @@ public class BuildUtils {
 		return launchCfg;
 	}
 
+	private static ILaunchConfiguration addXmlTaskCompatibilityArguments(final ILaunchConfiguration launchCfg)
+			throws CoreException {
+		final String arguments = launchCfg
+				.getAttribute(IJavaLaunchConfigurationConstants.ATTR_VM_ARGUMENTS, ""); //$NON-NLS-1$
+		final String compatibleArguments = addXmlTaskCompatibilityArguments(arguments);
+		if (compatibleArguments.equals(arguments)) {
+			return launchCfg;
+		}
+		final ILaunchConfigurationWorkingCopy workingCopy = launchCfg.getWorkingCopy();
+		workingCopy.setAttribute(IJavaLaunchConfigurationConstants.ATTR_VM_ARGUMENTS, compatibleArguments);
+		return workingCopy.doSave();
+	}
+
+	static String addXmlTaskCompatibilityArguments(final String vmArguments) {
+		String arguments = vmArguments == null ? "" : vmArguments; //$NON-NLS-1$
+		if (!arguments.contains(XPATH_API_EXPORT)) {
+			arguments = appendArgument(arguments, XPATH_API_EXPORT);
+		}
+		if (!arguments.contains(XPATH_OBJECTS_EXPORT)) {
+			arguments = appendArgument(arguments, XPATH_OBJECTS_EXPORT);
+		}
+		return arguments;
+	}
+
+	private static String appendArgument(final String arguments, final String argument) {
+		return arguments.isEmpty() ? argument : arguments + " " + argument; //$NON-NLS-1$
+	}
+
 	private static void refreshWorkspaceAndBuild(IProgressMonitor monitor) throws CoreException {
 		// clean build might have created new directories (e.g. gensrc
 		for (IProject project : ResourcesPlugin.getWorkspace().getRoot().getProjects()) {
@@ -153,6 +187,20 @@ public class BuildUtils {
 
 		// implement a build
 		ResourcesPlugin.getWorkspace().build(IncrementalProjectBuilder.FULL_BUILD, monitor);
+	}
+
+	private static void waitForLaunch(final ILaunch launch, final IProgressMonitor monitor) {
+		if (launch == null) {
+			return;
+		}
+		while (!launch.isTerminated() && !monitor.isCanceled()) {
+			try {
+				Thread.sleep(200);
+			} catch (InterruptedException e) {
+				Thread.currentThread().interrupt();
+				return;
+			}
+		}
 	}
 
 	/**

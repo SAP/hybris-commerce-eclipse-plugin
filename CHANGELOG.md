@@ -1,10 +1,18 @@
 # Changelog
 
-## Unreleased
+## v22.11.1 (release candidate; not published)
 
-- Replace the legacy ImpEx editor bundle with Generic Editor/TM4E/LSP4E language support.
-- Make **ImpEx Editor** the default for `.impex` files; preserve the existing new-file wizard command and shortcut.
-- Existing workspaces may need to reselect the editor and uninstall any independently installed legacy bundle.
+- Add a Type System view backed by cached, background indexing of generated Commerce models, refreshed after builds and imports.
+- Replace the legacy ImpEx editor bundle with Generic Editor/TM4E/LSP4E support; make **ImpEx Editor** the default for `.impex` files while preserving the new-file wizard command and shortcut.
+- Add indexed type and attribute content assist, navigation, and Markdown hover documentation; existing workspaces may need to reselect the editor and uninstall any independently installed legacy bundle.
+- Improve platform import handling and type-system scanning.
+
+### Distribution and verification
+
+This release candidate has not been published. GitHub publication is pending an
+authorized signed build. `mvn clean verify` passed on Java 21 against the Eclipse
+2026-09 target platform. Interactive installation and real Commerce workspace
+smoke tests have not been performed.
 
 ## v22.11.0 (18/11/2026)
 
