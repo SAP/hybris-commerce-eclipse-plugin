@@ -19,6 +19,8 @@ import java.io.UncheckedIOException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import org.eclipse.core.runtime.Platform;
 import org.eclipse.lsp4e.server.StreamConnectionProvider;
@@ -30,6 +32,7 @@ import com.hybris.hyeclipse.impex.ls.ImpexLanguageServer;
 /** Connects LSP4E to an in-process server without launching an external executable. */
 public final class ImpexConnectionProvider implements StreamConnectionProvider {
 
+	private static final Logger LOGGER = Logger.getLogger(ImpexConnectionProvider.class.getName());
 	private static final int PIPE_BUFFER_SIZE = 64 * 1024;
 	private PipedInputStream input;
 	private PipedOutputStream output;
@@ -45,6 +48,7 @@ public final class ImpexConnectionProvider implements StreamConnectionProvider {
 		if (server != null) {
 			return;
 		}
+		LOGGER.info("Starting ImpEx language server connection"); //$NON-NLS-1$
 		try {
 			input = new PipedInputStream(PIPE_BUFFER_SIZE);
 			serverOutput = new PipedOutputStream(input);
@@ -68,7 +72,9 @@ public final class ImpexConnectionProvider implements StreamConnectionProvider {
 					.setInput(serverInput).setOutput(serverOutput).setExecutorService(transport).create();
 			server.connect(launcher.getRemoteProxy());
 			listening = launcher.startListening();
+			LOGGER.info("ImpEx language server connection started"); //$NON-NLS-1$
 		} catch (final IOException | RuntimeException e) {
+			LOGGER.log(Level.WARNING, "Failed to start ImpEx language server connection", e); //$NON-NLS-1$
 			try {
 				stop();
 			} catch (final RuntimeException cleanup) {
@@ -95,6 +101,9 @@ public final class ImpexConnectionProvider implements StreamConnectionProvider {
 
 	@Override
 	public synchronized void stop() {
+		if (server != null) {
+			LOGGER.info("Stopping ImpEx language server connection"); //$NON-NLS-1$
+		}
 		if (listening != null) {
 			listening.cancel(true);
 		}

@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.BooleanSupplier;
+import java.util.logging.Logger;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -42,6 +43,7 @@ import com.hybris.hyeclipse.impex.ls.types.TypeCatalog.Type;
 /** Conservative header-context assistance using indexed metadata, not runtime import semantics. */
 public final class ImpexLanguageFeatures {
 
+	private static final Logger LOGGER = Logger.getLogger(ImpexLanguageFeatures.class.getName());
 	private static final int MAX_PROPOSALS = 200;
 	private static final int MAX_HOVER_TEXT = 2048;
 	private static final HoverDocumentation BUNDLED_DOCUMENTATION = HoverDocumentation.bundled();
@@ -129,6 +131,8 @@ public final class ImpexLanguageFeatures {
 			final BooleanSupplier cancelled) {
 		final CompletionList result = emptyCompletion();
 		if (text.length() > ImpexCsvScanner.MAX_DOCUMENT_LENGTH || cancelled.getAsBoolean()) {
+			LOGGER.fine(() -> String.format("Skipped completion (length=%d, cancelled=%s)", //$NON-NLS-1$
+					Integer.valueOf(text.length()), Boolean.valueOf(cancelled.getAsBoolean())));
 			return result;
 		}
 		final TextPositions positions = new TextPositions(text);
@@ -138,6 +142,8 @@ public final class ImpexLanguageFeatures {
 			offset = positions.offsetAt(position);
 			records = new ImpexCsvScanner().scan(text, cancelled);
 		} catch (final IllegalArgumentException e) {
+			LOGGER.fine(() -> String.format("Skipped completion due to invalid position or scan (%s)", //$NON-NLS-1$
+					e.getMessage()));
 			return result;
 		}
 		final Context context = context(text, offset, records, catalog);
@@ -194,7 +200,15 @@ public final class ImpexLanguageFeatures {
 		default:
 			break;
 		}
-		return cancelled.getAsBoolean() ? emptyCompletion() : result;
+		final boolean wasCancelled = cancelled.getAsBoolean();
+		final CompletionList finalResult = wasCancelled ? emptyCompletion() : result;
+		LOGGER.info(() -> String.format(
+				"Completion at %d:%d (area=%s, type=%s, prefix='%s', items=%d, incomplete=%s, cancelled=%s)", //$NON-NLS-1$
+				Integer.valueOf(position.getLine()), Integer.valueOf(position.getCharacter()), context.area,
+				context.type != null ? context.type.getCode() : "none", context.token.prefix, //$NON-NLS-1$
+				Integer.valueOf(finalResult.getItems().size()), Boolean.valueOf(finalResult.isIncomplete()),
+				Boolean.valueOf(wasCancelled)));
+		return finalResult;
 	}
 
 	/**
@@ -205,23 +219,30 @@ public final class ImpexLanguageFeatures {
 	 */
 	public SourceTarget definition(final String text, final Position position, final TypeCatalog catalog) {
 		if (text.length() > ImpexCsvScanner.MAX_DOCUMENT_LENGTH) {
+			LOGGER.fine(() -> String.format("Skipped definition (length=%d)", Integer.valueOf(text.length()))); //$NON-NLS-1$
 			return null;
 		}
 		final Context context;
 		try {
 			context = context(text, new TextPositions(text).offsetAt(position), new ImpexCsvScanner().scan(text), catalog);
 		} catch (final IllegalArgumentException e) {
+			LOGGER.fine(() -> String.format("Skipped definition due to invalid position or scan (%s)", //$NON-NLS-1$
+					e.getMessage()));
 			return null;
 		}
+		SourceTarget target = null;
 		if (context.area == Area.TYPE) {
 			final Type type = catalog.getType(context.token.text);
-			return type == null ? null : new SourceTarget(type.getSourcePath(), type.getSourceLine());
-		}
-		if (context.area == Area.ATTRIBUTE && context.type != null) {
+			target = type == null ? null : new SourceTarget(type.getSourcePath(), type.getSourceLine());
+		} else if (context.area == Area.ATTRIBUTE && context.type != null) {
 			final Attribute attribute = context.type.getAttribute(context.token.text);
-			return attribute == null ? null : new SourceTarget(attribute.getSourcePath(), attribute.getSourceLine());
+			target = attribute == null ? null : new SourceTarget(attribute.getSourcePath(), attribute.getSourceLine());
 		}
-		return null;
+		final boolean resolved = target != null;
+		LOGGER.info(() -> String.format("Definition at %d:%d (area=%s, token='%s', resolved=%s)", //$NON-NLS-1$
+				Integer.valueOf(position.getLine()), Integer.valueOf(position.getCharacter()), context.area,
+				context.token.text, Boolean.valueOf(resolved)));
+		return target;
 	}
 
 	/**
@@ -246,6 +267,8 @@ public final class ImpexLanguageFeatures {
 	public Hover hover(final String text, final Position position, final TypeCatalog catalog,
 			final HoverDocumentation documentation, final boolean markdown, final BooleanSupplier cancelled) {
 		if (text.length() > ImpexCsvScanner.MAX_DOCUMENT_LENGTH || cancelled.getAsBoolean()) {
+			LOGGER.fine(() -> String.format("Skipped hover (length=%d, cancelled=%s)", //$NON-NLS-1$
+					Integer.valueOf(text.length()), Boolean.valueOf(cancelled.getAsBoolean())));
 			return null;
 		}
 		final TextPositions positions = new TextPositions(text);
@@ -255,6 +278,7 @@ public final class ImpexLanguageFeatures {
 			offset = positions.offsetAt(position);
 			records = new ImpexCsvScanner().scan(text, cancelled);
 		} catch (final IllegalArgumentException e) {
+			LOGGER.fine(() -> String.format("Skipped hover due to invalid position or scan (%s)", e.getMessage())); //$NON-NLS-1$
 			return null;
 		}
 		final Context context = context(text, offset, records, catalog);
@@ -304,6 +328,9 @@ public final class ImpexLanguageFeatures {
 			}
 		}
 		if (description == null || cancelled.getAsBoolean()) {
+			LOGGER.info(() -> String.format("Hover at %d:%d (area=%s, token='%s', found=false)", //$NON-NLS-1$
+					Integer.valueOf(position.getLine()), Integer.valueOf(position.getCharacter()), context.area,
+					context.token.text));
 			return null;
 		}
 		if (description.length() > MAX_HOVER_TEXT) {
@@ -313,7 +340,11 @@ public final class ImpexLanguageFeatures {
 			}
 			description = description.substring(0, end) + Messages.truncated;
 		}
-		return new Hover(new MarkupContent(catalogContent && markdown ? MarkupKind.MARKDOWN : MarkupKind.PLAINTEXT,
+		final boolean useMarkdown = catalogContent && markdown;
+		LOGGER.info(() -> String.format("Hover at %d:%d (area=%s, token='%s', found=true, markdown=%s)", //$NON-NLS-1$
+				Integer.valueOf(position.getLine()), Integer.valueOf(position.getCharacter()), context.area,
+				context.token.text, Boolean.valueOf(useMarkdown)));
+		return new Hover(new MarkupContent(useMarkdown ? MarkupKind.MARKDOWN : MarkupKind.PLAINTEXT,
 				description),
 				new Range(positions.positionAt(context.token.start), positions.positionAt(context.token.end)));
 	}
