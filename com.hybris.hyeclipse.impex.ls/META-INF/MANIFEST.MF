@@ -2,7 +2,7 @@ Manifest-Version: 1.0
 Bundle-ManifestVersion: 2
 Bundle-Name: SAP Commerce Cloud - ImpEx language server
 Bundle-SymbolicName: com.hybris.hyeclipse.impex.ls
-Bundle-Version: 22.11.1.qualifier
+Bundle-Version: 22.11.1.RELEASE
 Bundle-Vendor: SAP
 Bundle-RequiredExecutionEnvironment: JavaSE-21
 Require-Bundle: org.eclipse.lsp4j,
