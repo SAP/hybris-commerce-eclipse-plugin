@@ -13,6 +13,7 @@ import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.ConcurrentModificationException;
 import java.util.List;
@@ -65,6 +66,7 @@ import org.junit.Test;
 
 import com.hybris.hyeclipse.impex.ls.ImpexLanguageServer;
 import com.hybris.hyeclipse.impex.ls.types.HoverDocumentation;
+import com.hybris.hyeclipse.impex.ls.types.ImpexLanguageFeatures;
 import com.hybris.hyeclipse.impex.ls.types.TypeCatalog;
 import com.hybris.hyeclipse.impex.lsp.ImpexConnectionProvider;
 
@@ -193,6 +195,98 @@ public class ImpexLanguageServerTest {
 
 		Assert.assertNotNull(warning[0]);
 		Assert.assertTrue(warning[0].getMessage().contains("TypeCatalog is empty"));
+	}
+
+	@Test
+	public void logsBasicServerFlowAtInfoLevel() throws Exception {
+		final Logger logger = Logger.getLogger(ImpexLanguageServer.class.getName());
+		final List<String> messages = new ArrayList<>();
+		final Handler handler = new Handler() {
+			@Override
+			public void publish(final LogRecord record) {
+				if (record.getLevel().equals(Level.INFO)) {
+					synchronized (messages) {
+						messages.add(record.getMessage());
+					}
+				}
+			}
+
+			@Override
+			public void flush() {
+			}
+
+			@Override
+			public void close() throws SecurityException {
+			}
+		};
+		final boolean useParentHandlers = logger.getUseParentHandlers();
+		logger.setUseParentHandlers(false);
+		logger.addHandler(handler);
+		try (final ImpexLanguageServer server = new ImpexLanguageServer(uri -> TypeCatalog.empty())) {
+			server.initialize(new InitializeParams()).get(5, TimeUnit.SECONDS);
+			open(server, 1, SOURCE);
+			server.completion(new CompletionParams(new TextDocumentIdentifier(URI), new Position(0, 0)))
+					.get(5, TimeUnit.SECONDS);
+			server.hover(new HoverParams(new TextDocumentIdentifier(URI), new Position(0, 2)))
+					.get(5, TimeUnit.SECONDS);
+			server.formatting(formatting()).get(5, TimeUnit.SECONDS);
+			server.didClose(new DidCloseTextDocumentParams(new TextDocumentIdentifier(URI)));
+			server.shutdown().get(5, TimeUnit.SECONDS);
+		} finally {
+			logger.removeHandler(handler);
+			logger.setUseParentHandlers(useParentHandlers);
+		}
+
+		Assert.assertTrue(messages.stream().anyMatch(m -> m.contains("Initialized ImpEx language server")));
+		Assert.assertTrue(messages.stream().anyMatch(m -> m.contains("Opened document")));
+		Assert.assertTrue(messages.stream().anyMatch(m -> m.contains("Completed ")));
+		Assert.assertTrue(messages.stream().anyMatch(m -> m.contains("Hover for ")));
+		Assert.assertTrue(messages.stream().anyMatch(m -> m.contains("Formatted document")));
+		Assert.assertTrue(messages.stream().anyMatch(m -> m.contains("Closed document")));
+		Assert.assertTrue(messages.stream().anyMatch(m -> m.contains("Shutting down ImpEx language server")));
+	}
+
+	@Test
+	public void logsLanguageFeatureRequestsAtInfoLevel() throws Exception {
+		final Logger logger = Logger.getLogger(ImpexLanguageFeatures.class.getName());
+		final List<String> messages = new ArrayList<>();
+		final Handler handler = new Handler() {
+			@Override
+			public void publish(final LogRecord record) {
+				if (record.getLevel().equals(Level.INFO)) {
+					synchronized (messages) {
+						messages.add(record.getMessage());
+					}
+				}
+			}
+
+			@Override
+			public void flush() {
+			}
+
+			@Override
+			public void close() throws SecurityException {
+			}
+		};
+		final boolean useParentHandlers = logger.getUseParentHandlers();
+		logger.setUseParentHandlers(false);
+		logger.addHandler(handler);
+		try (final ImpexLanguageServer server = new ImpexLanguageServer(uri -> TypeCatalog.empty())) {
+			open(server, 1, SOURCE);
+			server.completion(new CompletionParams(new TextDocumentIdentifier(URI), new Position(0, 0)))
+					.get(5, TimeUnit.SECONDS);
+			server.hover(new HoverParams(new TextDocumentIdentifier(URI), new Position(0, 2)))
+					.get(5, TimeUnit.SECONDS);
+			server.definition(new DefinitionParams(new TextDocumentIdentifier(URI), new Position(0, 7)))
+					.get(5, TimeUnit.SECONDS);
+		} finally {
+			logger.removeHandler(handler);
+			logger.setUseParentHandlers(useParentHandlers);
+		}
+
+		Assert.assertTrue(messages.stream().anyMatch(m -> m.contains("Completion at 0:0")));
+		Assert.assertTrue(messages.stream().anyMatch(m -> m.contains("Hover at 0:2")));
+		Assert.assertTrue(messages.stream().anyMatch(m -> m.contains("Definition at 0:7")));
 	}
 
 	@Test

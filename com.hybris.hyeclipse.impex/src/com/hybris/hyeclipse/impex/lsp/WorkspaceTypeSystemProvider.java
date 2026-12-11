@@ -12,8 +12,11 @@ package com.hybris.hyeclipse.impex.lsp;
 import java.net.URI;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Supplier;
+import java.util.logging.Logger;
 
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IProject;
@@ -23,6 +26,7 @@ import org.eclipse.core.runtime.IPath;
 import org.eclipse.lsp4j.Location;
 import org.eclipse.lsp4j.Position;
 import org.eclipse.lsp4j.Range;
+import org.eclipse.lsp4j.jsonrpc.validation.NonNull;
 
 import com.hybris.hyeclipse.commons.Activator;
 import com.hybris.hyeclipse.commons.Constants;
@@ -35,6 +39,7 @@ import com.hybris.hyeclipse.impex.ls.types.TypeSystemProvider;
 /** Maps documents to the single currently indexed platform without global fallback or source parsing. */
 public final class WorkspaceTypeSystemProvider implements TypeSystemProvider {
 
+	private static final Logger LOGGER = Logger.getLogger(WorkspaceTypeSystemProvider.class.getName());
 	private final IWorkspace workspace;
 	private final Supplier<TypeSystemSnapshot> snapshots;
 	private TypeSystemSnapshot previous;
@@ -56,31 +61,44 @@ public final class WorkspaceTypeSystemProvider implements TypeSystemProvider {
 
 	private static TypeSystemSnapshot latestSnapshot() {
 		final Activator activator = Activator.getDefault();
-		return activator == null ? TypeSystemSnapshot.empty() : activator.getTypeSystemIndex().getSnapshot();
+		TypeSystemSnapshot snapshot = Optional.ofNullable(activator).map(a -> a.getTypeSystemIndex().getSnapshot()).orElse(TypeSystemSnapshot.empty());
+		return snapshot;
+	}
+	
+	private static TypeCatalog fromSnapshot(@NonNull TypeSystemSnapshot snapshot) {
+		Collection<YType> stypes = Optional.ofNullable(snapshot).map(s -> s.getTypes()).get();
+		final List<TypeCatalog.Type> types = new ArrayList<>();
+		for (final YType type : stypes) {
+			final List<TypeCatalog.Attribute> attributes = new ArrayList<>();
+			for (final YAttributeDescriptor attribute : type.getAttributes()) {
+				attributes.add(new TypeCatalog.Attribute(attribute.getQualifier(), attribute.getJavaType(),
+						attribute.getSourcePath(), attribute.getSourceLine()));
+			}
+			types.add(new TypeCatalog.Type(type.getCode(), type.getJavaClassName(), type.getSourcePath(),
+					type.getSourceLine(), attributes));
+		}
+		LOGGER.info(() -> String.format("build TypeCatalog workspace snapshot (types=%d)", //$NON-NLS-1$
+				Integer.valueOf(types.size())));
+		return new TypeCatalog(types);
 	}
 
 	@Override
 	public synchronized TypeCatalog getCatalog(final String documentUri) {
 		if (documentRoot(documentUri) == null) {
-			return TypeCatalog.empty();
+			LOGGER.fine(() -> String.format("No workspace platform root for %s", //$NON-NLS-1$
+					documentUri));
 		}
 		final TypeSystemSnapshot snapshot = snapshots.get();
 		if (snapshot == null || snapshot.getTypes().isEmpty()) {
+			LOGGER.fine(() -> String.format("TypeSystemSnapshot is empty for %s; returning empty TypeCatalog", //$NON-NLS-1$
+					documentUri));
 			return TypeCatalog.empty();
 		}
 		if (snapshot != previous) {
-			final List<TypeCatalog.Type> types = new ArrayList<>();
-			for (final YType type : snapshot.getTypes()) {
-				final List<TypeCatalog.Attribute> attributes = new ArrayList<>();
-				for (final YAttributeDescriptor attribute : type.getAttributes()) {
-					attributes.add(new TypeCatalog.Attribute(attribute.getQualifier(), attribute.getJavaType(),
-							attribute.getSourcePath(), attribute.getSourceLine()));
-				}
-				types.add(new TypeCatalog.Type(type.getCode(), type.getJavaClassName(), type.getSourcePath(),
-						type.getSourceLine(), attributes));
-			}
-			cached = new TypeCatalog(types);
+			cached = fromSnapshot(snapshot);
 			previous = snapshot;
+			LOGGER.info(() -> String.format("Refreshed TypeCatalog from workspace snapshot (types=%d)", //$NON-NLS-1$
+					Integer.valueOf(cached.getTypes().size())));
 		}
 		return cached;
 	}
