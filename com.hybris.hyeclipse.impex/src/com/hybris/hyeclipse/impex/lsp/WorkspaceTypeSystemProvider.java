@@ -87,7 +87,6 @@ public final class WorkspaceTypeSystemProvider implements TypeSystemProvider {
 		if (documentRoot(documentUri) == null) {
 			LOGGER.fine(() -> String.format("No workspace platform root for %s", //$NON-NLS-1$
 					documentUri));
-			return TypeCatalog.empty();
 		}
 		final TypeSystemSnapshot snapshot = snapshots.get();
 		if (snapshot == null || snapshot.getTypes().isEmpty()) {
