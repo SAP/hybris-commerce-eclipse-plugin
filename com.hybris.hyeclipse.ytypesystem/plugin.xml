@@ -8,6 +8,7 @@
       <view
             category="com.hybris.hyeclipse.ytypesystem.category"
             class="com.hybris.hyeclipse.ytypesystem.views.TypeSystemView"
+            icon="src/icons/ts.svg"
             id="com.hybris.hyeclipse.ytypesystem.views.TypeSystemView"
             name="%view_name"
             restorable="true"/>

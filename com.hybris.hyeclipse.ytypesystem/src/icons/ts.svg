@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <!-- Main Type Card -->
+  <rect x="1.5" y="1.5" width="10" height="10" rx="1.5"
+        fill="#0070F2" stroke="#0052B4" stroke-width="1"/>
+  <!-- Crisp Pixel-Aligned 'T' -->
+  <path d="M4 4.5 H9 M6.5 4.5 V9"
+        fill="none" stroke="#FFFFFF" stroke-width="1.5" stroke-linecap="square"/>
+
+  <!-- Hierarchy Branching to Subtype Node (Bottom-Right) -->
+  <path d="M11.5 6.5 H13.5 V10.5 M6.5 11.5 V13.5 H10.5"
+        fill="none" stroke="#6E7B85" stroke-width="1"/>
+  <rect x="10.5" y="10.5" width="4" height="4" rx="0.8"
+        fill="#28A745" stroke="#1E7E34" stroke-width="1"/>
+</svg>
