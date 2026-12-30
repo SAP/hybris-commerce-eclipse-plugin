@@ -68,7 +68,9 @@ public class Activator extends AbstractUIPlugin {
 	/** @return the shared workspace-local configuration repository */
 	public synchronized SystemConfigRepository getSystemConfigRepository() {
 		if (systemConfigRepository == null) {
-			systemConfigRepository = new SystemConfigRepository(getStateLocation().toFile());
+			final File stateLocation = getStateLocation().toFile();
+			logStateLocation("SystemConfig", stateLocation);
+			systemConfigRepository = new SystemConfigRepository(stateLocation);
 		}
 		return systemConfigRepository;
 	}
@@ -76,11 +78,25 @@ public class Activator extends AbstractUIPlugin {
 	/** @return shared generated-model index with non-blocking snapshot lookups */
 	public synchronized TypeSystemIndex getTypeSystemIndex() {
 		if (typeSystemIndex == null) {
+			final File stateLocation = getStateLocation().toFile();
+			logStateLocation("TypeSystemIndex", stateLocation);
 			typeSystemIndex = new TypeSystemIndex(ResourcesPlugin.getWorkspace(),
-					new TypeSystemRepository(getStateLocation().toFile()));
+					new TypeSystemRepository(stateLocation));
 			typeSystemIndex.start();
 		}
 		return typeSystemIndex;
+	}
+
+	private void logStateLocation(final String component, final File stateLocation) {
+		if (stateLocation == null) {
+			log(String.format("State location for %s is null", component), null);
+			return;
+		}
+		log(String.format(
+				"State location for %s: path=%s, exists=%s, directory=%s, readable=%s, writable=%s",
+				component, stateLocation.getAbsolutePath(), Boolean.valueOf(stateLocation.exists()),
+				Boolean.valueOf(stateLocation.isDirectory()), Boolean.valueOf(stateLocation.canRead()),
+				Boolean.valueOf(stateLocation.canWrite())), null);
 	}
 
 	@Override

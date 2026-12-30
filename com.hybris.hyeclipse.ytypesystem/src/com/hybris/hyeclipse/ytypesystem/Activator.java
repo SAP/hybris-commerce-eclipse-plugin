@@ -106,7 +106,11 @@ public class Activator extends AbstractUIPlugin {
 
 	/** @return the shared generated-model snapshot */
 	public TypeSystemSnapshot getTypeSystemSnapshot() {
-		return com.hybris.hyeclipse.commons.Activator.getDefault().getTypeSystemIndex().getSnapshot();
+		final com.hybris.hyeclipse.commons.Activator commons = com.hybris.hyeclipse.commons.Activator.getDefault();
+		if (commons == null) {
+			return TypeSystemSnapshot.empty();
+		}
+		return commons.getTypeSystemIndex().getSnapshot();
 	}
 
 	public String getConfigDirectory() {

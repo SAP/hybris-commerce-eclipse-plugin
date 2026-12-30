@@ -51,9 +51,30 @@ or execute scripts.
 
 ## Hover, outline, and diagnostics
 
-- Hover shows indexed type/attribute details or the current/latest earlier macro
-  source definition. Definitions are not evaluated. Content is bounded to about
-  2 Ki UTF-16 units and sent as plain text, not interpreted Markdown/HTML.
+- Hover shows indexed type/attribute details, the current/latest earlier macro
+  source definition, or bundled documentation for operation keywords, header
+  and column modifiers, and supported modifier values. Definitions are not
+  evaluated. Content is bounded to about 2 Ki UTF-16 units. Catalog entries are
+  returned in the client's first supported format (Markdown or plain text); when
+  no format is advertised their Markdown source is sent as plain text.
+  Document-derived type, attribute and macro information is always plain text,
+  never interpreted as markup.
+- The versioned catalog is `src/com/hybris/hyeclipse/impex/ls/types/hover-documentation.md`.
+  Increment the positive integer in `<!-- impex-hover-version: 2 -->` when
+  publishing changes. Each `<!-- impex-hover: key -->` marker starts a multiline
+  UTF-8 Markdown entry; keys are lowercase operation/header/column/value identifiers.
+  Entries may contain links to SAP documentation and external resources; links
+  are rendered by the client and are not fetched by the language server. The
+  Eclipse host starts with the bundled catalog, restores
+  a newer complete cache if available, and checks the project Pages copy once per
+  server connection on a background job. Only newer catalogs containing all
+  bundled keys are accepted; bad, unavailable or incompatible downloads leave
+  the last good snapshot unchanged. Hover requests never wait for the network.
+  The HTTPS request contacts the Pages host but sends no document contents; it
+  has bounded connection/read timeouts and does not follow redirects. The cache
+  is stored in the Eclipse workspace's plugin state directory.
+  Pages must be deployed before a newer catalog can be retrieved; the catalog is
+  not a Commerce runtime version or a guarantee of runtime compatibility.
 - Header/macro symbols identify lexical declarations, not runtime block scopes.
   Header ranges cover declarations only; duplicate macro definitions remain separate
   entries. Flat or hierarchical symbol response formats follow client capabilities.

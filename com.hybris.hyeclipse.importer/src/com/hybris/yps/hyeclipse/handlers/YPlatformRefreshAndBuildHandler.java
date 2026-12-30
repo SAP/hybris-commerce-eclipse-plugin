@@ -34,7 +34,7 @@ public class YPlatformRefreshAndBuildHandler extends AbstractHandler {
 	@Override
 	public Object execute(ExecutionEvent event) {
 
-		Job job = new Job(" Refresh and Build") {
+		Job job = new Job("Refresh and Build") {
 			@Override
 			protected IStatus run(IProgressMonitor monitor) {
 				IProject platform = ResourcesPlugin.getWorkspace().getRoot().getProject(Constants.PLATFROM);

@@ -25,6 +25,9 @@ public class Messages extends NLS {
 	public static String HyEclipsePreferencePage_workspace_jdk;
 	public static String ImportPlatformWizard_autobuild_error;
 	public static String ImportPlatformWizard_import_job_title;
+	public static String ImportPlatformWizard_preparing;
+	public static String ImportPlatformWizard_validating;
+	public static String ImportPlatformWizard_saving;
 	public static String ImportWizard_error_attaching_srcs;
 	public static String ImportWizard_error_on_import;
 	public static String ImportWizard_invalid_platform_dir;
