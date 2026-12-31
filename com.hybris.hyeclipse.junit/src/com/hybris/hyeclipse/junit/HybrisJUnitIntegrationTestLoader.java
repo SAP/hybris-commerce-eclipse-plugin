@@ -26,6 +26,7 @@ import org.eclipse.jdt.internal.junit.runner.junit3.JUnit3TestLoader;
 import org.eclipse.jdt.internal.junit.runner.junit3.JUnit3TestReference;
 import org.eclipse.jdt.internal.junit4.runner.DescriptionMatcher;
 import org.eclipse.jdt.internal.junit4.runner.FailuresFirstSorter;
+import org.eclipse.jdt.internal.junit4.runner.JUnit4TestReference;
 import org.eclipse.jdt.internal.junit4.runner.SubForestFilter;
 import org.junit.runner.Description;
 import org.junit.runner.Request;
@@ -79,17 +80,17 @@ public class HybrisJUnitIntegrationTestLoader implements ITestLoader {
 	private ITestReference createFilteredTest(Class<?> clazz, String testName, String[] failureNames) {
 		DescriptionMatcher matcher= DescriptionMatcher.create(clazz, testName);
 		SubForestFilter filter= new SubForestFilter(matcher);
-		Request request= sortByFailures(Request.classWithoutSuiteMethod(clazz).filterWith(filter), failureNames);
+		Request request= sortByFailures(new HybrisJUnitRequest(clazz).filterWith(filter), failureNames);
 		Runner runner= request.getRunner();
 		Description description= getRootDescription(runner, matcher);
-		return new HybrisJUnitTestReference(runner, description);
+		return new JUnit4TestReference(runner, description);
 	}
 
 	private ITestReference createUnfilteredTest(Class<?> clazz, String[] failureNames) {
-		Request request= sortByFailures(Request.aClass(clazz), failureNames);
+		Request request= sortByFailures(new HybrisJUnitRequest(clazz), failureNames);
 		Runner runner= request.getRunner();
 		Description description= runner.getDescription();
-		return new HybrisJUnitTestReference(runner, description);
+		return new JUnit4TestReference(runner, description);
 	}
 
 	private Request sortByFailures(Request request, String[] failureNames) {

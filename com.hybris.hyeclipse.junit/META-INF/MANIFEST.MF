@@ -24,7 +24,5 @@ Require-Bundle: org.eclipse.ui,
  org.eclipse.jdt.junit
 Bundle-RequiredExecutionEnvironment: JavaSE-21
 Bundle-ActivationPolicy: lazy
-Bundle-ClassPath: .,lib/ybootstrap.jar,lib/coreserver.jar,lib/commons-lang-2.6.jar
 Automatic-Module-Name: com.hybris.hyeclipse.junit
-Export-Package: com.hybris.hyeclipse.junit,
- test.resources
+Export-Package: com.hybris.hyeclipse.junit
