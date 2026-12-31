@@ -26,7 +26,6 @@ import java.util.Map.Entry;
 import java.util.Set;
 
 import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathConstants;
@@ -51,6 +50,7 @@ import org.xml.sax.SAXException;
 import org.xml.sax.SAXParseException;
 
 import com.hybris.hyeclipse.commons.Constants;
+import com.hybris.hyeclipse.commons.utils.XmlScannerUtils;
 import com.hybris.yps.hyeclipse.Activator;
 
 public class WorkingSetsUtils {
@@ -64,24 +64,22 @@ public class WorkingSetsUtils {
 			HashMap<String, List<String>> workingSetMap = new HashMap<String, List<String>>();
 
 			try {
-				DocumentBuilderFactory docFactory = DocumentBuilderFactory.newInstance();
-				docFactory.setValidating(true);
-				// prevent external entities
-				docFactory.setFeature("http://xml.org/sax/features/external-general-entities", false);
-				docFactory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-
-				DocumentBuilder docBuilder = docFactory.newDocumentBuilder();
+				// localextensions.xml is not validated: it has no DOCTYPE, and DOCTYPEs are disallowed
+				DocumentBuilder docBuilder = XmlScannerUtils.newDocumentBuilder();
 				docBuilder.setErrorHandler(new ErrorHandler() {
 					@Override
 					public void fatalError(SAXParseException exception) throws SAXException {
+						throw exception;
 					}
 
 					@Override
 					public void error(SAXParseException exception) throws SAXException {
+						throw exception;
 					}
 
 					@Override
-					public void warning(SAXParseException exception) throws SAXException {
+					public void warning(SAXParseException exception) {
+						// ignore warnings
 					}
 				});
 				Document localExtDocument = docBuilder.parse(localExtensionsFile);
