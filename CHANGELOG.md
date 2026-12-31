@@ -7,6 +7,9 @@
 - Add indexed type and attribute content assist, navigation, and Markdown hover documentation; existing workspaces may need to reselect the editor and uninstall any independently installed legacy bundle.
 - Improve platform import handling and type-system scanning.
 - Remove the HAC connection bundle (trust-all TLS, plain-text default credentials, outdated HttpClient/jsoup), the unbuilt property-configuration bundle, and the EMF beans editor and Beans Generation Wizard.
+- Use Apache Commons IO and Lang 3 from the Eclipse release instead of bundled 2016/2017 copies (commons-io 2.5 is affected by CVE-2021-29425); the update site now references the Eclipse 2026-09 repository so dependencies resolve during installation.
+- Stop deleting sources of extension modules that `extensioninfo.xml` does not declare; remove HMC module handling.
+- JUnit integration launches no longer bundle SAP Commerce binaries, keep `@RunWith` runners and run only the selected test method.
 
 ### Distribution and verification
 
