@@ -56,9 +56,9 @@ public class ImportPlatformPage extends WizardPage
 
 	public ImportPlatformPage()
 	{
-		super( "Import  Platform" );
-		setTitle( "Import  Platform" );
-		setDescription( "Import  Platform" );
+		super( Messages.ImportPlatformPage_title );
+		setTitle( Messages.ImportPlatformPage_title );
+		setDescription( Messages.ImportPlatformPage_title );
 	}
 
 	public void createControl( Composite parent )
@@ -79,7 +79,7 @@ public class ImportPlatformPage extends WizardPage
 			container.setLayoutData(data);
 		}
 		
-		this.platformDirectoryField = new DirectoryFieldEditor( "fileSelect", " Platform Home: ", container );
+		this.platformDirectoryField = new DirectoryFieldEditor( "fileSelect", Messages.ImportPlatformPage_platformHome, container );
 		GridData span2 = new GridData();
 		span2.horizontalSpan = 2;
 		
@@ -115,8 +115,8 @@ public class ImportPlatformPage extends WizardPage
 		col3GridData.horizontalSpan = 3;
 		
 		Label generalOptionsLabel = new Label( container, 0 );
-		generalOptionsLabel.setText( "General Options" );
-		generalOptionsLabel.setToolTipText("General Options");
+		generalOptionsLabel.setText( Messages.ImportPlatformPage_generalOptions );
+		generalOptionsLabel.setToolTipText(Messages.ImportPlatformPage_generalOptions);
 		generalOptionsLabel.setLayoutData(col3GridData);
 		
 		removeExistingProjects = new Button( container, 32 );
@@ -124,8 +124,8 @@ public class ImportPlatformPage extends WizardPage
 		removeExistingProjects.setLayoutData(gdAlignRight);
 		
 		Label removeExistingProjectsLabel = new Label( container, 0 );
-		removeExistingProjectsLabel.setText( "Remove existing projects" );
-		removeExistingProjectsLabel.setToolTipText("Do a clean import removing any existing projects");
+		removeExistingProjectsLabel.setText( Messages.ImportPlatformPage_removeExistingProjects );
+		removeExistingProjectsLabel.setToolTipText(Messages.ImportPlatformPage_removeExistingProjects_tooltip);
 		removeExistingProjectsLabel.setLayoutData(gdFillHorizontal);
 		
 		fixClasspathIssuesButton = new Button( container, 32 );
@@ -133,8 +133,8 @@ public class ImportPlatformPage extends WizardPage
 		fixClasspathIssuesButton.setLayoutData(gdAlignRight);
 		
 		Label fixClasspathIssuesLabel = new Label( container, 0 );
-		fixClasspathIssuesLabel.setText( "Fix classpath issues (recommended)" );
-		fixClasspathIssuesLabel.setToolTipText("This will try to fix the project classpath by using the classpath used by the hybris platform and also fixing a number of other common classpath issues");
+		fixClasspathIssuesLabel.setText( Messages.ImportPlatformPage_fixClasspath );
+		fixClasspathIssuesLabel.setToolTipText(Messages.ImportPlatformPage_fixClasspath_tooltip);
 		fixClasspathIssuesLabel.setLayoutData(gdFillHorizontal);
 		
 		removeHybrisItemsXmlGeneratorButton = new Button( container, 32 );
@@ -142,8 +142,8 @@ public class ImportPlatformPage extends WizardPage
 		removeHybrisItemsXmlGeneratorButton.setLayoutData(gdAlignRight);
 		
 		Label removeHybrisItemsXmlGeneratorLabel = new Label( container, 0 );
-		removeHybrisItemsXmlGeneratorLabel.setText( "Remove Hybris Builder (recommended)" );
-		removeHybrisItemsXmlGeneratorLabel.setToolTipText("The Hybris Builder will run a build to generate classes on every items.xml save. This generally slows down development and it's usually better to generate the classes by running a build manually");
+		removeHybrisItemsXmlGeneratorLabel.setText( Messages.ImportPlatformPage_removeBuilder );
+		removeHybrisItemsXmlGeneratorLabel.setToolTipText(Messages.ImportPlatformPage_removeBuilder_tooltip);
 		removeHybrisItemsXmlGeneratorLabel.setLayoutData(gdFillHorizontal);
 		
 		createWorkingSetsButton = new Button( container, 32 );
@@ -151,13 +151,13 @@ public class ImportPlatformPage extends WizardPage
 		createWorkingSetsButton.setLayoutData(gdAlignRight);
 		
 		Label createWorkingSetsLabel = new Label( container, 0 );
-		createWorkingSetsLabel.setText( "Update Working Sets" );
-		createWorkingSetsLabel.setToolTipText("Create from directories of extensions (e.g. ext-commerce)");
+		createWorkingSetsLabel.setText( Messages.ImportPlatformPage_workingSets );
+		createWorkingSetsLabel.setToolTipText(Messages.ImportPlatformPage_workingSets_tooltip);
 		createWorkingSetsLabel.setLayoutData(gdFillHorizontal);
 
 		Label optimzeStartupSettings = new Label( container, 0 );
-		optimzeStartupSettings.setText( "Optimize Tomcat Startup Time" );
-		optimzeStartupSettings.setToolTipText("Optimize Tomcat Startup Time");
+		optimzeStartupSettings.setText( Messages.ImportPlatformPage_optimizeStartup );
+		optimzeStartupSettings.setToolTipText(Messages.ImportPlatformPage_optimizeStartup);
 		optimzeStartupSettings.setLayoutData(col3GridData);
 		
 		useMultiThreadButton = new Button( container, 32 );
@@ -165,8 +165,8 @@ public class ImportPlatformPage extends WizardPage
 		useMultiThreadButton.setLayoutData(gdAlignRight);
 		
 		Label useMultiThreadLabel = new Label( container, 0 );
-		useMultiThreadLabel.setText( "Tomcat Start/Stop with multi-thread" );
-		useMultiThreadLabel.setToolTipText("Configure the Tomcat server.xml to set startStopThreads=0");
+		useMultiThreadLabel.setText( Messages.ImportPlatformPage_multiThread );
+		useMultiThreadLabel.setToolTipText(Messages.ImportPlatformPage_multiThread_tooltip);
 		useMultiThreadLabel.setLayoutData(gdFillHorizontal);
 		
 		skipJarScanningButton = new Button( container, 32 );
@@ -174,8 +174,8 @@ public class ImportPlatformPage extends WizardPage
 		skipJarScanningButton.setLayoutData(gdAlignRight);
 		
 		Label skipJarScanningLabel = new Label( container, 0 );
-		skipJarScanningLabel.setText( "Tomcat Start with skipping TLD Jar scanning" );
-		skipJarScanningLabel.setToolTipText("Configure the Tomcat catalina.properties to set the value of org.apache.catalina.startup.ContextConfig.jarsToSkip");
+		skipJarScanningLabel.setText( Messages.ImportPlatformPage_skipJarScanning );
+		skipJarScanningLabel.setToolTipText(Messages.ImportPlatformPage_skipJarScanning_tooltip);
 		skipJarScanningLabel.setLayoutData(gdFillHorizontal);
 		
 		setControl( container );
@@ -241,7 +241,7 @@ public class ImportPlatformPage extends WizardPage
 						platformDir.getAbsolutePath().endsWith( "platform/" ) || 
 						platformDir.getAbsolutePath().endsWith( "platform\\" ))))
 		{
-			setErrorMessage( "Invalid platform directory" );
+			setErrorMessage( Messages.ImportWizard_invalid_platform_dir );
 			return false;
 		}
 		
@@ -251,7 +251,7 @@ public class ImportPlatformPage extends WizardPage
 		// File platformHomeProps = new File(platformDir, "platformhome.properties");
 		if( !envProps.exists() && !activeRoleEnvProps.exists() )
 		{
-			setErrorMessage( "Plaform has not been build yet, run \"ant all\" from the platform dir" );
+			setErrorMessage( Messages.ImportPlatformPage_platformNotBuilt );
 			return false;
 		}
 		

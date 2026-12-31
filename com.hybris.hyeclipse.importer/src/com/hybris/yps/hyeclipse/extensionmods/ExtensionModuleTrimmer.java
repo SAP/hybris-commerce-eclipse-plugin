@@ -48,6 +48,7 @@ import com.hybris.hyeclipse.commons.HybrisUtil;
 import com.hybris.yps.hyeclipse.Activator;
 import com.hybris.yps.hyeclipse.ExtensionHolder;
 import com.hybris.yps.hyeclipse.utils.FixProjectsUtils;
+import com.hybris.yps.hyeclipse.wizards.Messages;
 
 public class ExtensionModuleTrimmer {
 	
@@ -65,7 +66,7 @@ public class ExtensionModuleTrimmer {
 	 * @param extension extension holding the requested module selection
 	 */
 	public static void configureExtension(IProgressMonitor monitor, final ExtensionHolder extension) {
-		monitor.beginTask("Removing module info", 10);
+		monitor.beginTask(Messages.ExtensionModuleTrimmer_removing, 10);
 		String extensionPath = extension.getPath();
 
 		if (HybrisUtil.isHybrisModuleRoot(new File(extensionPath))) {

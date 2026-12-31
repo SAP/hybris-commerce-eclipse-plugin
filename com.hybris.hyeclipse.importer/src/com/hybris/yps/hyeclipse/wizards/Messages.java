@@ -24,6 +24,10 @@ public class Messages extends NLS {
 	public static String CreateWorkingSetWizard_title;
 	public static String error_on_import;
 	public static String error_on_import_info;
+	public static String ExtensionCellModifier_message;
+	public static String ExtensionCellModifier_title;
+	public static String ExtensionModuleConfigurer_loading;
+	public static String ExtensionModuleTrimmer_removing;
 	public static String HyEclipsePreferencePage_ant_goal;
 	public static String HyEclipsePreferencePage_ant_jdk;
 	public static String HyEclipsePreferencePage_ant_settings;
@@ -33,6 +37,26 @@ public class Messages extends NLS {
 	public static String HyEclipsePreferencePage_shell_path;
 	public static String HyEclipsePreferencePage_unavailable_jdk;
 	public static String HyEclipsePreferencePage_workspace_jdk;
+	public static String Importer_fixingBuilders;
+	public static String Importer_fixingClasspaths;
+	public static String Importer_importingExtensions;
+	public static String ImportPlatformPage_fixClasspath;
+	public static String ImportPlatformPage_fixClasspath_tooltip;
+	public static String ImportPlatformPage_generalOptions;
+	public static String ImportPlatformPage_multiThread;
+	public static String ImportPlatformPage_multiThread_tooltip;
+	public static String ImportPlatformPage_optimizeStartup;
+	public static String ImportPlatformPage_platformHome;
+	public static String ImportPlatformPage_platformNotBuilt;
+	public static String ImportPlatformPage_removeBuilder;
+	public static String ImportPlatformPage_removeBuilder_tooltip;
+	public static String ImportPlatformPage_removeExistingProjects;
+	public static String ImportPlatformPage_removeExistingProjects_tooltip;
+	public static String ImportPlatformPage_skipJarScanning;
+	public static String ImportPlatformPage_skipJarScanning_tooltip;
+	public static String ImportPlatformPage_title;
+	public static String ImportPlatformPage_workingSets;
+	public static String ImportPlatformPage_workingSets_tooltip;
 	public static String ImportPlatformWizard_autobuild_error;
 	public static String ImportPlatformWizard_import_job_title;
 	public static String ImportPlatformWizard_preparing;
@@ -45,6 +69,10 @@ public class Messages extends NLS {
 	public static String ImportWizard_removing_extension;
 	public static String ImportWizard_wrong_src_zip;
 	public static String ImportWizard_wrong_src_zip_info;
+	public static String ModuleTableViewer_close;
+	public static String ModuleTableViewer_coreColumn;
+	public static String ModuleTableViewer_extensionColumn;
+	public static String ModuleTableViewer_webColumn;
 	public static String ProjectSourceJob_classpath_fetch_error;
 	public static String ProjectJavaRuntime_update_failed;
 	public static String ProjectJavaRuntime_update_title;
@@ -55,6 +83,7 @@ public class Messages extends NLS {
 	public static String ShellImporter_updating_dependencies;
 	public static String SynchronizePlatformWizard_missingPlatformDirectoryError;
 	public static String SynchronizePlatformWizard_synchronizeError;
+	public static String WorkingSetsUtils_creating;
 	static {
 		// initialize resource bundle
 		NLS.initializeMessages(BUNDLE_NAME, Messages.class);

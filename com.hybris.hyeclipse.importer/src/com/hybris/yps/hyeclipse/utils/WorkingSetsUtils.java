@@ -52,12 +52,13 @@ import org.xml.sax.SAXParseException;
 import com.hybris.hyeclipse.commons.Constants;
 import com.hybris.hyeclipse.commons.utils.XmlScannerUtils;
 import com.hybris.yps.hyeclipse.Activator;
+import com.hybris.yps.hyeclipse.wizards.Messages;
 
 public class WorkingSetsUtils {
 	public static boolean organizeWorkingSetsFromLocalExtensions(IProgressMonitor monitor) {
 		boolean commentsFound = false;
 		try {
-			monitor.beginTask("Creating Working Sets", 10);
+			monitor.beginTask(Messages.WorkingSetsUtils_creating, 10);
 			// Parse localextensions.xml
 			String configDirectory = FixProjectsUtils.getConfigDirectory();
 			File localExtensionsFile = new File(configDirectory, "localextensions.xml");
@@ -208,7 +209,7 @@ public class WorkingSetsUtils {
 		Map<String, Set<IProject>> extToProjectMap = new HashMap<String, Set<IProject>>();
 
 		IProject[] allProjects = ResourcesPlugin.getWorkspace().getRoot().getProjects();
-		monitor.beginTask("Creating Working Sets", allProjects.length);
+		monitor.beginTask(Messages.WorkingSetsUtils_creating, allProjects.length);
 		int projectsProcessed = 0;
 		for (IProject project : allProjects) {
 			checkCanceled(monitor);

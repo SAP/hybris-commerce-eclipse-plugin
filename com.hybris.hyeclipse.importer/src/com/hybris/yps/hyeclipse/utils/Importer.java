@@ -64,6 +64,7 @@ import com.hybris.hyeclipse.commons.config.SystemConfigRepository;
 import com.hybris.yps.hyeclipse.Activator;
 import com.hybris.yps.hyeclipse.ExtensionHolder;
 import com.hybris.yps.hyeclipse.preferences.AntJavaRuntime;
+import com.hybris.yps.hyeclipse.wizards.Messages;
 
 public class Importer {
 
@@ -164,8 +165,8 @@ public class Importer {
 		final Collection<ExtensionHolder> extensions = FixProjectsUtils
 				.getExtensionsNotInWorkspace(platformHome.getAbsolutePath());
 		if (!extensions.isEmpty()) {
-			monitor.setTaskName("Importing extensions");
-			monitor.beginTask("Importing extensions", extensions.size());
+			monitor.setTaskName(Messages.Importer_importingExtensions);
+			monitor.beginTask(Messages.Importer_importingExtensions, extensions.size());
 			int progress = 0;
 			for (final ExtensionHolder extensionHolder : extensions) {
 				if (monitor.isCanceled()) {
@@ -345,9 +346,9 @@ public class Importer {
 	}
 
 	private void fixBuilders(final IProgressMonitor monitor) throws CoreException {
-		monitor.setTaskName("Fixing builders");
+		monitor.setTaskName(Messages.Importer_fixingBuilders);
 		final Set<IProject> hybrisProjects = FixProjectsUtils.getAllOpenHybrisProjects();
-		monitor.beginTask("Fixing builders", hybrisProjects.size());
+		monitor.beginTask(Messages.Importer_fixingBuilders, hybrisProjects.size());
 		int i = 0;
 		for (final IProject project : hybrisProjects) {
 			FixProjectsUtils.removeBuildersFromProject(monitor, project);
@@ -366,8 +367,8 @@ public class Importer {
 			return;
 		}
 
-		monitor.setTaskName("Fixing project classpaths");
-		monitor.beginTask("Fixing project classpaths", ResourcesPlugin.getWorkspace().getRoot().getProjects().length);
+		monitor.setTaskName(Messages.Importer_fixingClasspaths);
+		monitor.beginTask(Messages.Importer_fixingClasspaths, ResourcesPlugin.getWorkspace().getRoot().getProjects().length);
 		monitor.worked(0);
 		int projCnt = 0;
 		for (final IProject project : ResourcesPlugin.getWorkspace().getRoot().getProjects()) {

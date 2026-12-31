@@ -40,6 +40,7 @@ import org.eclipse.swt.widgets.Table;
 import org.eclipse.swt.widgets.TableColumn;
 
 import com.hybris.yps.hyeclipse.ExtensionHolder;
+import com.hybris.yps.hyeclipse.wizards.Messages;
 
 public class ModuleTableViewer {
 	
@@ -148,7 +149,7 @@ public class ModuleTableViewer {
 		
 		//Create and configure the "Close" button
 		closeButton = new Button(parent, SWT.PUSH | SWT.CENTER);
-		closeButton.setText("Close");
+		closeButton.setText(Messages.ModuleTableViewer_close);
 		GridData gridData = new GridData (GridData.HORIZONTAL_ALIGN_END);
 		gridData.widthHint = 80; 
 		closeButton.setLayoutData(gridData);
@@ -171,7 +172,7 @@ public class ModuleTableViewer {
 		
 		// 1st column with extension name
 		TableColumn column = new TableColumn(table, SWT.LEFT, 0);
-		column.setText("Extension");
+		column.setText(Messages.ModuleTableViewer_extensionColumn);
 		column.setWidth(200);
 		// Add listener to column so tasks are sorted by description when clicked
 		column.addSelectionListener(new SelectionAdapter() {
@@ -181,11 +182,11 @@ public class ModuleTableViewer {
 		});
 		// 2nd column coremodule checkbox
 		column = new TableColumn(table, SWT.LEFT, 1);
-		column.setText("core");
+		column.setText(Messages.ModuleTableViewer_coreColumn);
 		column.setWidth(100);
 		// 3rd column webmodule checkbox
 		column = new TableColumn(table, SWT.LEFT, 2);
-		column.setText("web");
+		column.setText(Messages.ModuleTableViewer_webColumn);
 		column.setWidth(100);
 	}
 	

@@ -21,6 +21,7 @@ import org.eclipse.swt.widgets.MessageBox;
 import org.eclipse.swt.widgets.TableItem;
 
 import com.hybris.yps.hyeclipse.ExtensionHolder;
+import com.hybris.yps.hyeclipse.wizards.Messages;
 
 /**
  * This class implements an ICellModifier
@@ -78,8 +79,8 @@ public class ExtensionCellModifier implements ICellModifier {
 	public void modify(Object element, String property, Object value) {
 		
 		MessageBox dialog = new MessageBox(moduleTableViewer.getControl().getShell(), SWT.ICON_WARNING | SWT.OK | SWT.CANCEL);
-		dialog.setText("Proceed with caution");
-		dialog.setMessage("Disabling this module is not reversible, disabling will also clean  all assets (directories/files) for this module.");
+		dialog.setText(Messages.ExtensionCellModifier_title);
+		dialog.setMessage(Messages.ExtensionCellModifier_message);
 		
 		int returnCode = dialog.open();
 		//Proceed only if OK
