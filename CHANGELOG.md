@@ -6,6 +6,7 @@
 - Replace the legacy ImpEx editor bundle with Generic Editor/TM4E/LSP4E support; make **ImpEx Editor** the default for `.impex` files while preserving the new-file wizard command and shortcut.
 - Add indexed type and attribute content assist, navigation, and Markdown hover documentation; existing workspaces may need to reselect the editor and uninstall any independently installed legacy bundle.
 - Improve platform import handling and type-system scanning.
+- Remove the HAC connection bundle (trust-all TLS, plain-text default credentials, outdated HttpClient/jsoup), the unbuilt property-configuration bundle, and the EMF beans editor and Beans Generation Wizard.
 
 ### Distribution and verification
 

@@ -10,7 +10,6 @@ SAP Commerce Cloud Eclipse plugin: a multi-module Maven/Tycho project of OSGi bu
 - Installable feature: `com.hybris.hyeclipse.feature`
 - p2 update site: `com.hybris.hyeclipse.site`
 - OSGi tests: `com.hybris.hyeclipse.tests` and `com.hybris.hyeclipse.junit.tests`
-- Generated EMF model: `com.hybris.hyeclipse.emf.beans` — do not edit generated code by hand.
 
 Bundles contain `META-INF/MANIFEST.MF`, `plugin.xml` where needed, and `build.properties`. Source is generally in `src/`; some bundles have `src-platform-dependent/`. Bundle dependencies are declared in `Require-Bundle` in the manifest, not in Maven dependencies.
 
@@ -37,7 +36,6 @@ Tests run in Tycho's Equinox/OSGi runtime; do not run them as plain JUnit tests.
 - Use `com.hybris.hyeclipse.commons.Log` for logging; do not use `System.out`.
 - Keep SWT/UI work on the display thread. Run long operations in an Eclipse `Job` and report progress.
 - Add tests for new or changed behavior where practical. Public/protected APIs need Javadoc; add comments for non-obvious logic, not obvious code.
-- Do not modify generated EMF implementation code. Change the model and regenerate it instead.
 
 ## Release and version changes
 

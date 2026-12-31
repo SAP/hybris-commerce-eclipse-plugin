@@ -11,30 +11,6 @@ SPDX-FileCopyrightText = "2006 SAP SE or an SAP affiliate company and *Eclipse P
 SPDX-License-Identifier = "Apache-2.0"
 
 [[annotations]]
-path = "com.hybris.hyeclipse.editor/**"
-precedence = "aggregate"
-SPDX-FileCopyrightText = "2006 SAP SE or an SAP affiliate company and *Eclipse Plugin for SAP Commerce* contributors"
-SPDX-License-Identifier = "Apache-2.0"
-
-[[annotations]]
-path = "com.hybris.hyeclipse.emf.beans/**"
-precedence = "aggregate"
-SPDX-FileCopyrightText = "2006 SAP SE or an SAP affiliate company and *Eclipse Plugin for SAP Commerce* contributors"
-SPDX-License-Identifier = "Apache-2.0"
-
-[[annotations]]
-path = "com.hybris.hyeclipse.emf.beans.edit/**"
-precedence = "aggregate"
-SPDX-FileCopyrightText = "2006 SAP SE or an SAP affiliate company and *Eclipse Plugin for SAP Commerce* contributors"
-SPDX-License-Identifier = "Apache-2.0"
-
-[[annotations]]
-path = "com.hybris.hyeclipse.emf.beans.editor/**"
-precedence = "aggregate"
-SPDX-FileCopyrightText = "2006 SAP SE or an SAP affiliate company and *Eclipse Plugin for SAP Commerce* contributors"
-SPDX-License-Identifier = "Apache-2.0"
-
-[[annotations]]
 path = "com.hybris.hyeclipse.extgen/**"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2006 SAP SE or an SAP affiliate company and *Eclipse Plugin for SAP Commerce* contributors"
@@ -42,12 +18,6 @@ SPDX-License-Identifier = "Apache-2.0"
 
 [[annotations]]
 path = "com.hybris.hyeclipse.feature/**"
-precedence = "aggregate"
-SPDX-FileCopyrightText = "2006 SAP SE or an SAP affiliate company and *Eclipse Plugin for SAP Commerce* contributors"
-SPDX-License-Identifier = "Apache-2.0"
-
-[[annotations]]
-path = "com.hybris.hyeclipse.hac/**"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2006 SAP SE or an SAP affiliate company and *Eclipse Plugin for SAP Commerce* contributors"
 SPDX-License-Identifier = "Apache-2.0"
@@ -71,19 +41,7 @@ SPDX-FileCopyrightText = "2006 SAP SE or an SAP affiliate company and *Eclipse P
 SPDX-License-Identifier = "Apache-2.0"
 
 [[annotations]]
-path = "com.hybris.hyeclipse.lsp/**"
-precedence = "aggregate"
-SPDX-FileCopyrightText = "2006 SAP SE or an SAP affiliate company and *Eclipse Plugin for SAP Commerce* contributors"
-SPDX-License-Identifier = "Apache-2.0"
-
-[[annotations]]
 path = "com.hybris.hyeclipse.platform/**"
-precedence = "aggregate"
-SPDX-FileCopyrightText = "2006 SAP SE or an SAP affiliate company and *Eclipse Plugin for SAP Commerce* contributors"
-SPDX-License-Identifier = "Apache-2.0"
-
-[[annotations]]
-path = "com.hybris.hyeclipse.property.configuration/**"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2006 SAP SE or an SAP affiliate company and *Eclipse Plugin for SAP Commerce* contributors"
 SPDX-License-Identifier = "Apache-2.0"

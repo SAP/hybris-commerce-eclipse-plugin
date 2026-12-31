@@ -155,26 +155,8 @@ All rights reserved.
          version="0.0.0"
          unpack="false"/>
 
-   <plugin
-         id="com.hybris.hyeclipse.emf.beans"
-         download-size="0"
-         install-size="0"
-         version="0.0.0"
-         unpack="false"/>
 
-   <plugin
-         id="com.hybris.hyeclipse.emf.beans.edit"
-         download-size="0"
-         install-size="0"
-         version="0.0.0"
-         unpack="false"/>
 
-   <plugin
-         id="com.hybris.hyeclipse.emf.beans.editor"
-         download-size="0"
-         install-size="0"
-         version="0.0.0"
-         unpack="false"/>
 
    <plugin
          id="com.hybris.hyeclipse.extgen"
@@ -183,12 +165,6 @@ All rights reserved.
          version="0.0.0"
          unpack="false"/>
 
-   <plugin
-         id="com.hybris.hyeclipse.hac"
-         download-size="0"
-         install-size="0"
-         version="0.0.0"
-         unpack="false"/>
 
    <plugin
          id="com.hybris.hyeclipse.junit"

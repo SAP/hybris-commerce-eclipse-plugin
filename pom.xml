@@ -48,7 +48,6 @@
 
 	<modules>
 		<module>com.hybris.hyeclipse.commons</module>
-		<module>com.hybris.hyeclipse.hac</module>
 		<module>com.hybris.hyeclipse.impex</module>
 		<module>com.hybris.hyeclipse.impex.ls</module>
 		<module>com.hybris.hyeclipse.impex.tests</module>
@@ -57,9 +56,6 @@
 		<module>com.hybris.hyeclipse.platform</module>
 		<module>com.hybris.hyeclipse.tsv</module>
 		<module>com.hybris.hyeclipse.tsv.extended</module>
-		<module>com.hybris.hyeclipse.emf.beans</module>
-		<module>com.hybris.hyeclipse.emf.beans.edit</module>
-		<module>com.hybris.hyeclipse.emf.beans.editor</module>
 		<module>com.hybris.hyeclipse.extgen</module>
 		<module>com.hybris.hyeclipse.junit</module>
 		<module>com.hybris.hyeclipse.feature</module>
