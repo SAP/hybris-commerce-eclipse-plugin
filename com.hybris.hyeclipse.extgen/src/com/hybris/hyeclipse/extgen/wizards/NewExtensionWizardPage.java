@@ -19,7 +19,6 @@ import java.io.File;
 import java.util.regex.Pattern;
 
 import org.eclipse.core.runtime.preferences.IEclipsePreferences;
-import org.eclipse.core.runtime.preferences.InstanceScope;
 import org.eclipse.jface.preference.DirectoryFieldEditor;
 import org.eclipse.jface.viewers.ISelection;
 import org.eclipse.jface.wizard.WizardPage;
@@ -37,6 +36,7 @@ import org.eclipse.ui.IWorkingSet;
 import org.eclipse.ui.PlatformUI;
 import org.osgi.service.prefs.BackingStoreException;
 
+import com.hybris.hyeclipse.commons.PlatformPreferences;
 import com.hybris.hyeclipse.extgen.Activator;
 import com.hybris.hyeclipse.extgen.Messages;
 import com.hybris.hyeclipse.extgen.utils.ExtensionUtils;
@@ -55,7 +55,6 @@ public class NewExtensionWizardPage extends WizardPage {
 	private Button autoImportCheckbox;
 	private Button coreModuleCheckbox;
 	private Button webModuleCheckbox;
-	private static final String PLUGIN_ID = "com.hybris.hyeclipse.preferences";
 
 	public NewExtensionWizardPage(ISelection selection) {
 		super("wizardPage"); //$NON-NLS-1$
@@ -107,14 +106,14 @@ public class NewExtensionWizardPage extends WizardPage {
 	
 	public String getDefaultExtensionLocation()
 	{
-		IEclipsePreferences prefs =  InstanceScope.INSTANCE.getNode(PLUGIN_ID);
+		IEclipsePreferences prefs =  PlatformPreferences.node();
 		String location = prefs.get("last_save_location", PathUtils.getDefaultExtensionDirPath());
 		return location;
 	}
 
 	public void setDefaultExtensionLocation(String location)
 	{
-		IEclipsePreferences prefs = InstanceScope.INSTANCE.getNode(PLUGIN_ID);
+		IEclipsePreferences prefs = PlatformPreferences.node();
 		prefs.put("last_save_location", location);
 		 try {
 		    // prefs are automatically flushed during a plugin's "super.stop()".

@@ -18,15 +18,10 @@ package com.hybris.yps.hyeclipse;
 import java.util.HashMap;
 import java.util.Map;
 
-import org.eclipse.core.resources.IProject;
-import org.eclipse.core.resources.ResourcesPlugin;
-import org.eclipse.core.runtime.IPath;
-import org.eclipse.core.runtime.preferences.InstanceScope;
 import org.eclipse.ui.AbstractSourceProvider;
 import org.eclipse.ui.ISources;
-import org.osgi.service.prefs.Preferences;
 
-import com.hybris.hyeclipse.commons.Constants;
+import com.hybris.hyeclipse.commons.PlatformPreferences;
 
 public class CommandState extends AbstractSourceProvider {
 
@@ -41,21 +36,7 @@ public class CommandState extends AbstractSourceProvider {
 	@Override
 	public Map<String, String> getCurrentState() {
 		Map<String, String> map = new HashMap<String, String>(1);
-		boolean enableOption = false;
-		Preferences preferences = InstanceScope.INSTANCE.getNode("com.hybris.hyeclipse.preferences");
-		String platformHomeStr = preferences.get("platform_home", null);
-		if (platformHomeStr == null) {
-			IProject platformProject = ResourcesPlugin.getWorkspace().getRoot().getProject(Constants.PLATFROM);
-			IPath platformProjectPath = platformProject.getLocation();
-			if (platformProjectPath != null) {
-				enableOption = true;
-			}
-		}
-		else {
-			enableOption = true;
-		}
-		
-		if (enableOption) {
+		if (PlatformPreferences.findPlatformHome() != null) {
 			map.put(ID, ENABLED);
 		}
 		else {

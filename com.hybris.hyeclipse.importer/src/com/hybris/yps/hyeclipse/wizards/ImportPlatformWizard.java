@@ -18,15 +18,14 @@ package com.hybris.yps.hyeclipse.wizards;
 import java.io.File;
 import java.io.IOException;
 
-import org.eclipse.core.runtime.preferences.InstanceScope;
 import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.jface.viewers.IStructuredSelection;
 import org.eclipse.jface.wizard.Wizard;
 import org.eclipse.ui.IImportWizard;
 import org.eclipse.ui.IWorkbench;
 import org.osgi.service.prefs.BackingStoreException;
-import org.osgi.service.prefs.Preferences;
 
+import com.hybris.hyeclipse.commons.PlatformPreferences;
 import com.hybris.yps.hyeclipse.jobs.ImportJob;
 
 /**
@@ -95,9 +94,7 @@ public class ImportPlatformWizard extends Wizard implements IImportWizard {
 		// Set platform home as workspace preference
 		try {
 			String platformDirStr = platformDir.getCanonicalPath();
-			Preferences preferences = InstanceScope.INSTANCE.getNode("com.hybris.hyeclipse.preferences"); //$NON-NLS-1$
-			preferences.put("platform_home", platformDirStr); //$NON-NLS-1$
-			preferences.flush();
+			PlatformPreferences.setPlatformHome(platformDirStr);
 			ImportJobData data = new ImportJobData(page1.isRemoveExistingProjects(), page1.isFixClasspath(),
 					page1.isRemoveHybrisGenerator(), page1.isCreateWorkingSets(), page1.isUseMultiThread(),
 					page1.isSkipJarScanning(), page1.getPlatformDirectory());

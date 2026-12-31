@@ -20,7 +20,6 @@ import java.lang.reflect.InvocationTargetException;
 
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IProgressMonitor;
-import org.eclipse.core.runtime.preferences.InstanceScope;
 import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.jface.dialogs.ProgressMonitorDialog;
 import org.eclipse.jface.operation.IRunnableWithProgress;
@@ -28,8 +27,8 @@ import org.eclipse.jface.viewers.IStructuredSelection;
 import org.eclipse.jface.wizard.Wizard;
 import org.eclipse.ui.IImportWizard;
 import org.eclipse.ui.IWorkbench;
-import org.osgi.service.prefs.Preferences;
 
+import com.hybris.hyeclipse.commons.PlatformPreferences;
 import com.hybris.yps.hyeclipse.Activator;
 import com.hybris.yps.hyeclipse.utils.BuildUtils;
 import com.hybris.yps.hyeclipse.utils.Importer;
@@ -78,8 +77,7 @@ public class SynchronizePlatformWizard extends Wizard implements IImportWizard {
 		final boolean useMultiThread = page1.isUseMultiThread();
 		final boolean skipJarScanning = page1.isSkipJarScanning();
 
-		Preferences preferences = InstanceScope.INSTANCE.getNode("com.hybris.hyeclipse.preferences"); //$NON-NLS-1$
-		final String platformDir = preferences.get("platform_home", null); //$NON-NLS-1$
+		final String platformDir = PlatformPreferences.getPlatformHome();
 
 		if (platformDir == null) {
 			throw new IllegalStateException(Messages.SynchronizePlatformWizard_missingPlatformDirectoryError);

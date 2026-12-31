@@ -17,7 +17,6 @@ package com.hybris.yps.hyeclipse.wizards;
 
 import java.io.File;
 
-import org.eclipse.core.runtime.preferences.InstanceScope;
 import org.eclipse.jface.preference.DirectoryFieldEditor;
 import org.eclipse.jface.wizard.WizardPage;
 import org.eclipse.swt.SWT;
@@ -32,6 +31,7 @@ import org.osgi.service.prefs.BackingStoreException;
 import org.osgi.service.prefs.Preferences;
 
 import com.hybris.hyeclipse.commons.Constants;
+import com.hybris.hyeclipse.commons.PlatformPreferences;
 
 /**
  * TODO refactor, duplicate code in SynchronizePlatformPage 
@@ -97,7 +97,7 @@ public class ImportPlatformPage extends WizardPage
 			}
 		} );
 		
-		Preferences preferences = InstanceScope.INSTANCE.getNode("com.hybris.hyeclipse.preferences");
+		Preferences preferences = PlatformPreferences.node();
 		boolean removeExistingProjectsPref = preferences.getBoolean(REMOVE_EXISTING_PROJECTS_PREFERENCE, true);
 		boolean fixClasspathIssuesPref = preferences.getBoolean(FIX_CLASS_PATH_ISSUES_PREFERENCE, true);
 		boolean removeHybrisBuilderPref = preferences.getBoolean(REMOVE_HYBRIS_BUILDER_PREFERENCE, true);
@@ -265,7 +265,7 @@ public class ImportPlatformPage extends WizardPage
 
 	private void persistSelections() {
 		// persist checkbox selections for next time
-		Preferences preferences = InstanceScope.INSTANCE.getNode("com.hybris.hyeclipse.preferences");
+		Preferences preferences = PlatformPreferences.node();
 		preferences.putBoolean(FIX_CLASS_PATH_ISSUES_PREFERENCE, fixClasspathIssuesButton.getSelection());
 		preferences.putBoolean(REMOVE_HYBRIS_BUILDER_PREFERENCE, removeHybrisItemsXmlGeneratorButton.getSelection());
 		preferences.putBoolean(REMOVE_EXISTING_PROJECTS_PREFERENCE, removeExistingProjects.getSelection());

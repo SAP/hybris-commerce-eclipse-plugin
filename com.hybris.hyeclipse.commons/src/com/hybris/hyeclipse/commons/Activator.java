@@ -17,9 +17,7 @@ package com.hybris.hyeclipse.commons;
 
 import java.io.File;
 
-import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.ResourcesPlugin;
-import org.eclipse.core.runtime.IPath;
 import org.eclipse.core.runtime.IStatus;
 import org.eclipse.core.runtime.Status;
 import org.eclipse.core.runtime.preferences.IEclipsePreferences;
@@ -27,7 +25,6 @@ import org.eclipse.core.runtime.preferences.InstanceScope;
 import org.eclipse.ui.plugin.AbstractUIPlugin;
 import org.osgi.framework.BundleContext;
 import org.osgi.service.prefs.BackingStoreException;
-import org.osgi.service.prefs.Preferences;
 
 import com.hybris.hyeclipse.commons.config.SystemConfigRepository;
 import com.hybris.hyeclipse.commons.typesystem.TypeSystemIndex;
@@ -113,22 +110,13 @@ public class Activator extends AbstractUIPlugin {
 		platformHome = home;
 	}
 	
+	/**
+	 * @return the cached platform home, resolved through {@link PlatformPreferences#findPlatformHome()}
+	 *         on first use; {@code null} if none is known
+	 */
 	public static File resetPlatformBootstrapBundle() {
-		String platformHomeStr = null;
 		if (platformHome == null) {
-			
-			Preferences preferences = InstanceScope.INSTANCE.getNode("com.hybris.hyeclipse.preferences");
-			platformHomeStr = preferences.get("platform_home", null);
-			if (platformHomeStr == null) {
-				IProject platformProject = ResourcesPlugin.getWorkspace().getRoot().getProject(Constants.PLATFROM);
-				IPath platformProjectPath = platformProject.getLocation();
-				if (platformProjectPath != null) {
-					platformHome = platformProjectPath.toFile();
-				}
-			}
-			else {
-				platformHome = new File(platformHomeStr);
-			}
+			platformHome = PlatformPreferences.findPlatformHome();
 		}
 		return platformHome;
 	}
