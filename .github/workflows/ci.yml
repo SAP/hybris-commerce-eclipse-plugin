@@ -38,6 +38,12 @@ jobs:
         path: '**/target/surefire-reports/'
         if-no-files-found: ignore
 
+    - name: Upload coverage report
+      uses: actions/upload-artifact@v4
+      with:
+        name: coverage
+        path: com.hybris.hyeclipse.coverage/target/site/jacoco-aggregate/
+
     - name: Upload update site
       uses: actions/upload-artifact@v4
       with:
