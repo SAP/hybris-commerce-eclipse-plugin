@@ -50,25 +50,22 @@ public class ExtensionConfig {
 	private final List<String> dependencies;
 	private final List<String> requiredBy;
 	private final String packageRoot;
-	private final boolean hmcModule;
 	private final boolean backofficeModule;
 
 	public ExtensionConfig(final String name, final String version, final File extensionDirectory,
 			final String flags, final boolean deprecated, final List<String> dependencies,
 			final List<String> requiredBy) {
-		this(name, version, extensionDirectory, flags, deprecated, dependencies, requiredBy, null, false, false);
+		this(name, version, extensionDirectory, flags, deprecated, dependencies, requiredBy, null, false);
 	}
 
 	ExtensionConfig(final String name, final String version, final File extensionDirectory,
 			final String flags, final boolean deprecated, final List<String> dependencies,
-			final List<String> requiredBy, final String packageRoot, final boolean hmcModule,
-			final boolean backofficeModule) {
+			final List<String> requiredBy, final String packageRoot, final boolean backofficeModule) {
 		this.name = name;
 		this.version = version;
 		this.extensionDirectory = extensionDirectory;
 		this.deprecated = deprecated;
 		this.packageRoot = packageRoot;
-		this.hmcModule = hmcModule;
 		this.backofficeModule = backofficeModule;
 		this.dependencies = dependencies != null ? Collections.unmodifiableList(new ArrayList<>(dependencies))
 				: Collections.emptyList();
@@ -104,11 +101,6 @@ public class ExtensionConfig {
 		return packageRoot;
 	}
 
-	/** @return whether extensioninfo.xml declares an HMC module */
-	public boolean isHmcModule() {
-		return hmcModule;
-	}
-
 	/** @return whether the extension is a Backoffice module */
 	public boolean isBackofficeModule() {
 		return backofficeModule;
@@ -126,7 +118,6 @@ public class ExtensionConfig {
 		factory.setProperty(XMLInputFactory.SUPPORT_DTD, false);
 		factory.setProperty(XMLInputFactory.IS_SUPPORTING_EXTERNAL_ENTITIES, false);
 		String root = null;
-		boolean hmc = false;
 		boolean backoffice = false;
 		try (final InputStream input = Files.newInputStream(descriptor.toPath())) {
 			final XMLStreamReader reader = factory.createXMLStreamReader(input);
@@ -138,8 +129,6 @@ public class ExtensionConfig {
 					final String element = reader.getLocalName();
 					if ("coremodule".equals(element)) {
 						root = reader.getAttributeValue(null, "packageroot");
-					} else if ("hmcmodule".equals(element)) {
-						hmc = true;
 					} else if ("meta".equals(element)
 							&& "backoffice-module".equals(reader.getAttributeValue(null, "key"))) {
 						backoffice = Boolean.parseBoolean(reader.getAttributeValue(null, "value"));
@@ -152,7 +141,7 @@ public class ExtensionConfig {
 			throw new IOException("Could not read extension metadata: " + descriptor, e);
 		}
 		return new ExtensionConfig(name, version, extensionDirectory, flags, deprecated, dependencies, requiredBy,
-				root, hmc, backoffice);
+				root, backoffice);
 	}
 
 	public File getExtensionDirectory() {

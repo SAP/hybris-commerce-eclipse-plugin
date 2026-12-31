@@ -71,7 +71,6 @@ public class ExtensionLabelProvider extends LabelProvider implements ITableLabel
 			case 0 -> null;
 			case 1  -> getImage(extension.isCoreModule());
 			case 2  -> getImage(extension.isWebModule());
-			case 3  -> getImage(extension.isHmcModule());
 			default  -> null; 	
 		};
 	

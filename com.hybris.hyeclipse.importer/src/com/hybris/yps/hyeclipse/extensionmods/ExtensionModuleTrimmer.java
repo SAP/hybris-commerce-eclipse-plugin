@@ -41,9 +41,7 @@ import org.w3c.dom.Comment;
 import org.w3c.dom.Document;
 import org.w3c.dom.NamedNodeMap;
 import org.w3c.dom.Node;
-import org.xml.sax.ErrorHandler;
 import org.xml.sax.SAXException;
-import org.xml.sax.SAXParseException;
 
 import com.hybris.hyeclipse.commons.Constants;
 import com.hybris.hyeclipse.commons.HybrisUtil;
@@ -56,90 +54,55 @@ public class ExtensionModuleTrimmer {
 	private ExtensionModuleTrimmer() {
 	}
 	
+	/**
+	 * Disables the core and/or web module of an extension after the user deselected it.
+	 * <p>
+	 * A module is only trimmed when {@code extensioninfo.xml} still declares it: its
+	 * declaration is commented out and its sources are deleted. Modules that are not
+	 * declared are left untouched, so no files are deleted for them.
+	 *
+	 * @param monitor   progress monitor
+	 * @param extension extension holding the requested module selection
+	 */
 	public static void configureExtension(IProgressMonitor monitor, final ExtensionHolder extension) {
-		// Do actual work here
-		/*
-		 * Web - removes the web directory Core - removes *-items.xml, src,
-		 * gensrc, *-spring.xml HMC - removes hmc directory
-		 */
 		monitor.beginTask("Removing module info", 10);
 		String extensionPath = extension.getPath();
-		
+
 		if (HybrisUtil.isHybrisModuleRoot(new File(extensionPath))) {
 			try {
 				IProject project = ResourcesPlugin.getWorkspace().getRoot().getProject(extension.getName());
 				DocumentBuilderFactory docFactory = DocumentBuilderFactory.newInstance();
-				docFactory.setValidating(true);
 				docFactory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
 				docFactory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
 				DocumentBuilder docBuilder = docFactory.newDocumentBuilder();
-				docBuilder.setErrorHandler(new ErrorHandler() {
-					@Override
-					public void fatalError(SAXParseException exception) throws SAXException {
-					}
-
-					@Override
-					public void error(SAXParseException exception) throws SAXException {
-					}
-
-					@Override
-					public void warning(SAXParseException exception) throws SAXException {
-					}
-				});
 
 				File extInfo = new File(extensionPath, Constants.EXTENSION_INFO_XML);
 				Document doc = docBuilder.parse(extInfo);
 				boolean updateProject = false;
-				if (!extension.isCoreModule()) {
-					String moduleName = "coremodule";
-					removeAndAddComment(doc, moduleName);
-
-					// Remove 'src' directory
+				if (!extension.isCoreModule() && removeAndAddComment(doc, "coremodule")) {
 					removeSourceFolder(monitor, project, "src", "src");
-					// Remove 'gensrc' directory
 					removeSourceFolder(monitor, project, "gensrc", "gensrc");
-
-					// Remove *-items.xml, *-spring.xml
 					project.getFile("resources/" + extension.getName() + "-spring.xml").delete(true, false, monitor);
 					project.getFile("resources/" + extension.getName() + "-items.xml").delete(true, false, monitor);
-
 					updateProject = true;
 				}
-				if (!extension.isWebModule()) {
-					String moduleName = "webmodule";
-					removeAndAddComment(doc, moduleName);
-
-					// Remove 'web' directory
+				if (!extension.isWebModule() && removeAndAddComment(doc, "webmodule")) {
 					removeSourceFolder(monitor, project, "web", "web/src");
-
-					updateProject = true;
-				}
-				if (!extension.isHmcModule()) {
-					String moduleName = "hmcmodule";
-					removeAndAddComment(doc, moduleName);
-
-					// Remove 'hmc' directory
-					removeSourceFolder(monitor, project, "hmc", "hmc/src");
-
 					updateProject = true;
 				}
 				if (updateProject) {
-					// write the content into xml file
 					TransformerFactory transformerFactory = TransformerFactory.newInstance();
 					transformerFactory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
 					transformerFactory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
 					transformerFactory.setAttribute(XMLConstants.ACCESS_EXTERNAL_STYLESHEET, "");
 					Transformer transformer = transformerFactory.newTransformer();
-					DOMSource source = new DOMSource(doc);
-					StreamResult result = new StreamResult(new File(extensionPath, Constants.EXTENSION_INFO_XML));
-					transformer.transform(source, result);
+					transformer.transform(new DOMSource(doc), new StreamResult(extInfo));
 					monitor.worked(5);
 
-					// Refresh local project
 					project.refreshLocal(IResource.DEPTH_INFINITE, monitor);
 				}
 			} catch (ParserConfigurationException | SAXException | IOException | CoreException | TransformerException e) {
-				Activator.logError("InvocationTargetException", e);
+				Activator.logError("Could not configure modules of extension " + extension.getName(), e);
 			}
 
 		}
@@ -160,24 +123,29 @@ public class ExtensionModuleTrimmer {
 		}
 	}
 
-	private static void removeAndAddComment(Document doc, String moduleName) {
-		Node extensionNode;
-		Node moduleNode;
-		moduleNode = doc.getElementsByTagName(moduleName).item(0);
-		if (moduleNode != null) {
-			extensionNode = moduleNode.getParentNode();
-			NamedNodeMap attrs = moduleNode.getAttributes();
-			StringBuilder sb = new StringBuilder("<");
-			sb.append(moduleName);
-			for (int i = 0; i < attrs.getLength(); i++) {
-				Attr attribute = (Attr) attrs.item(i);
-				sb.append(" " + attribute.getName() + "=\"" + attribute.getValue() + "\"");
-			}
-			sb.append("/>");
-
-			appendXmlFragment(extensionNode, sb.toString());
-			extensionNode.removeChild(moduleNode);
+	/**
+	 * Comments out the module declaration.
+	 *
+	 * @return {@code true} if the module was declared and has been commented out
+	 */
+	private static boolean removeAndAddComment(Document doc, String moduleName) {
+		Node moduleNode = doc.getElementsByTagName(moduleName).item(0);
+		if (moduleNode == null) {
+			return false;
 		}
+		Node extensionNode = moduleNode.getParentNode();
+		NamedNodeMap attrs = moduleNode.getAttributes();
+		StringBuilder sb = new StringBuilder("<");
+		sb.append(moduleName);
+		for (int i = 0; i < attrs.getLength(); i++) {
+			Attr attribute = (Attr) attrs.item(i);
+			sb.append(" " + attribute.getName() + "=\"" + attribute.getValue() + "\"");
+		}
+		sb.append("/>");
+
+		appendXmlFragment(extensionNode, sb.toString());
+		extensionNode.removeChild(moduleNode);
+		return true;
 	}
 
 	private static void appendXmlFragment(Node parent, String fragment) {

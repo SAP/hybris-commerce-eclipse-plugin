@@ -177,9 +177,6 @@ public class Activator extends AbstractUIPlugin {
 		if (extension.isWebModule()) {
 			extHolder.setWebModule(true);
 		}
-		if (extension.isHmcModule() && getSystemConfig().getExtension("hmc") != null) {
-			extHolder.setHmcModule(true);
-		}
 
 		extHolder.setBackofficeModule(extension.isBackofficeModule());
 

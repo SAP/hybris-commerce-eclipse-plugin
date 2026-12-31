@@ -27,7 +27,6 @@ public class ExtensionHolder {
 	
 	private boolean webModule;
 	private boolean coreModule;
-	private boolean hmcModule;
 	private boolean addOnModule;
 	private boolean backofficeModule;
 	
@@ -79,14 +78,6 @@ public class ExtensionHolder {
 
 	public void setCoreModule(boolean coreModule) {
 		this.coreModule = coreModule;
-	}
-
-	public boolean isHmcModule() {
-		return hmcModule;
-	}
-
-	public void setHmcModule(boolean hmcModule) {
-		this.hmcModule = hmcModule;
 	}
 
 	public boolean isAddOnModule() {

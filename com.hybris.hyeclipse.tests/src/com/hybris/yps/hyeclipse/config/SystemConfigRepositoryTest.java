@@ -151,7 +151,7 @@ public class SystemConfigRepositoryTest {
 		final File extension = temporary.newFolder("custom");
 		final File descriptor = new File(extension, "extensioninfo.xml");
 		Files.writeString(descriptor.toPath(), "<extensioninfo><extension name=\"custom\">"
-				+ "<coremodule packageroot=\"com.example.custom\"/><hmcmodule/>"
+				+ "<coremodule packageroot=\"com.example.custom\"/>"
 				+ "<meta key=\"backoffice-module\" value=\"true\"/></extension></extensioninfo>");
 		final SystemConfig config = SystemConfig.parse(Arrays.asList("[echo] Platform home: " + platform,
 				"[echo] hybris Platform version: 2211", "[echo] custom 2211 [cw] path:" + extension))
@@ -161,7 +161,6 @@ public class SystemConfigRepositoryTest {
 		Files.delete(descriptor.toPath());
 		final ExtensionConfig restored = new SystemConfigRepository(state).find(platform).get().getExtension("custom");
 		Assert.assertEquals("com.example.custom", restored.getPackageRoot());
-		Assert.assertTrue(restored.isHmcModule());
 		Assert.assertTrue(restored.isBackofficeModule());
 	}
 

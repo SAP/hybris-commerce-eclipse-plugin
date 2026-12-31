@@ -66,15 +66,13 @@ public class ModuleTableViewer {
 	// Set the table column property names
 	private final String NAME_COLUMN = "name";
 	private final String CORE_COLUMN = "coreModule";
-	private final String HMC_COLUMN = "hmcModule";
 	private final String WEB_COLUMN = "webModule";
 	
 	// Set column names
 	private String[] columnNames = new String[] {
 			NAME_COLUMN, 
 			CORE_COLUMN,
-			WEB_COLUMN,
-			HMC_COLUMN
+			WEB_COLUMN
 		};
 	
 	/**
@@ -188,10 +186,6 @@ public class ModuleTableViewer {
 		// 3rd column webmodule checkbox
 		column = new TableColumn(table, SWT.LEFT, 2);
 		column.setText("web");
-		column.setWidth(100);
-		// 4th column hmcmodule checkbox
-		column = new TableColumn(table, SWT.LEFT, 3);
-		column.setText("hmc");
 		column.setWidth(100);
 	}
 	

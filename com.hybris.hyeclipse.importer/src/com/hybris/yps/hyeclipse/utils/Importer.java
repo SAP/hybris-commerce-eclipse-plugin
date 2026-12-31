@@ -185,7 +185,6 @@ public class Importer {
 				if (projectFileExist) {
 					Activator.log("Importing Eclipse project [" + extensionHolder + "]");
 					importProject(monitor, version, extP);
-					// fix the modules (e.g. remove hmc module if not needed)
 				} else if (isHybrisExtension(extP)) {
 					Activator.log(MessageFormat.format("Trying to create project [{0}] in IDE", extensionHolder));
 					importProject(monitor, version, extP);
@@ -801,14 +800,9 @@ public class Importer {
 	}
 
 	/**
-	 * Some extensions have modules that they don't need and can cause compilation
-	 * errors (e.g. hmc modules)
+	 * Removes known broken IDE settings shipped with platform extensions.
 	 */
 	private void fixModules(final IProgressMonitor monitor, final ExtensionHolder extension) {
-		if ("eventtrackingwsaddon".equals(extension.getName())) {
-			extension.setHmcModule(false);
-			FixProjectsUtils.updateExtensionModules(extension, monitor);
-		}
 		// remove broken wst settings file
 		if (BROKEN_WST_SETTINGS_FILE_EXT.equals(extension.getName())) {
 			final java.nio.file.Path brokenConfig = java.nio.file.Path.of(extension.getPath(), BROKEN_WST_SETTINGS_FILE);
