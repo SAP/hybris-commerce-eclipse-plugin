@@ -26,6 +26,8 @@
 		<!-- PROJECT SETTINGS -->
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 		<project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+		<!-- Fixed archive entry timestamps for reproducible bundle jars; update on release. -->
+		<project.build.outputTimestamp>2026-11-18T00:00:00Z</project.build.outputTimestamp>
 
 		<!-- sonar properties -->
 		<sonar.projectKey>hybris-commerce-eclipse-plugin</sonar.projectKey>
