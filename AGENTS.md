@@ -25,7 +25,7 @@ make sign-release          # signed release build; requires the private GPG key
 make verify-signatures     # verify the signed site ZIP
 ```
 
-Tests run in Tycho's Equinox/OSGi runtime; do not run them as plain JUnit tests. Test sources are in `com.hybris.hyeclipse.tests/src/`. See `Makefile` for targets and `docs/dev/development.md` for release and signing instructions. Never commit private keys or passphrases; `sappubkey.asc` is public.
+Tests run in Tycho's Equinox/OSGi runtime; do not run them as plain JUnit tests. Test sources are in `com.hybris.hyeclipse.tests/src/` (importer, platform, type system, TSV), `com.hybris.hyeclipse.impex.tests/src/` and `com.hybris.hyeclipse.junit.tests/src/`. See `Makefile` for targets and `docs/dev/development.md` for release and signing instructions. Never commit private keys or passphrases; `sappubkey.asc` is public.
 
 ## Implementation guidance
 
@@ -33,7 +33,7 @@ Tests run in Tycho's Equinox/OSGi runtime; do not run them as plain JUnit tests.
 - Java 21, no preview features. Use explicit types; avoid `var`, records, text blocks, pattern-matching `instanceof`, and switch expressions for consistency with this codebase.
 - Use explicit imports, sorted alphabetically in the existing groups; remove unused imports. Do not use wildcard imports.
 - Use NLS message bundles for user-visible strings (`*Messages.java` / `*Messages.properties`); use `%key` references in `plugin.xml`. Keep exception messages in English.
-- Use `com.hybris.hyeclipse.commons.Log` for logging; do not use `System.out`.
+- Log through the bundle's `Activator` (`log`/`logError`, backed by the bundle `ILog`); do not use `System.out`, `System.err` or `printStackTrace`.
 - Keep SWT/UI work on the display thread. Run long operations in an Eclipse `Job` and report progress.
 - Add tests for new or changed behavior where practical. Public/protected APIs need Javadoc; add comments for non-obvious logic, not obvious code.
 
