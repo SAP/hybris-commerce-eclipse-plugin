@@ -54,4 +54,43 @@ public class PlatformTrackingTest {
 		}
 		Assert.assertFalse(Platform.holder.isPlatformAvailable());
 	}
+
+	@Test
+	public void stopTrackingRemovesListenersAndStartTrackingDetectsExistingPlatform() throws Exception {
+		final IProject project = ResourcesPlugin.getWorkspace().getRoot().getProject(Constants.PLATFROM);
+		Assert.assertFalse("Test requires an isolated workspace", project.exists());
+		final NullProgressMonitor monitor = new NullProgressMonitor();
+		Platform.holder.stopTracking();
+		try {
+			Platform.holder.stopTracking();
+			createJavaProject(project, monitor);
+			Assert.assertFalse("Stopped holder must not track projects", Platform.holder.isPlatformAvailable());
+
+			Platform.holder.startTracking();
+			Platform.holder.startTracking();
+			Assert.assertTrue("Starting must detect the existing platform", Platform.holder.isPlatformAvailable());
+			Assert.assertEquals(project, Platform.holder.getCurrent().getPlatformHome());
+
+			Platform.holder.stopTracking();
+			Assert.assertFalse(Platform.holder.isPlatformAvailable());
+			project.close(monitor);
+			project.open(monitor);
+			Assert.assertFalse("Stopped holder must not react to reopening", Platform.holder.isPlatformAvailable());
+		} finally {
+			Platform.holder.startTracking();
+			if (project.exists()) {
+				project.delete(true, true, monitor);
+			}
+		}
+		Assert.assertFalse(Platform.holder.isPlatformAvailable());
+	}
+
+	private static void createJavaProject(final IProject project, final NullProgressMonitor monitor)
+			throws Exception {
+		project.create(monitor);
+		project.open(monitor);
+		final IProjectDescription description = project.getDescription();
+		description.setNatureIds(new String[] { JavaCore.NATURE_ID });
+		project.setDescription(description, monitor);
+	}
 }

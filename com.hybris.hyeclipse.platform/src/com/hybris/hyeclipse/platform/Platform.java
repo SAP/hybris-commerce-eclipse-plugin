@@ -28,11 +28,16 @@ import org.eclipse.jdt.core.JavaCore;
 import org.eclipse.jdt.launching.JavaRuntime;
 
 import com.hybris.hyeclipse.commons.Constants;
-import com.hybris.hyeclipse.platform.internal.Plugin;
 
+/**
+ * The SAP Commerce platform project of the workspace.
+ */
 public class Platform {
 	
-	public static final PlatformHolder holder = new PlatformHolder(Plugin.getDefault().getLog());
+	/**
+	 * Tracks the workspace platform project while this bundle is active.
+	 */
+	public static final PlatformHolder holder = new PlatformHolder();
 	
 	private final IJavaProject platformJavaProject;
 	private final String[] classPath;
