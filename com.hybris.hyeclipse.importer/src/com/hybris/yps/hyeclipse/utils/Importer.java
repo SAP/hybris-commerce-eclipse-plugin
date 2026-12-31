@@ -30,7 +30,6 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Properties;
 import java.util.Set;
-import java.util.regex.Matcher;
 import java.util.stream.Collectors;
 
 import org.eclipse.core.resources.IFile;
@@ -160,8 +159,6 @@ public class Importer {
 			throws CoreException, InterruptedException {
 		Activator.log("Retrieving extensions not in workspace");
 
-		final double version = convertPlatformVersion(config.getPlatformVersion(), SystemConfig.PLATFORM_V_22_11);
-
 		final Collection<ExtensionHolder> extensions = FixProjectsUtils
 				.getExtensionsNotInWorkspace(platformHome.getAbsolutePath());
 		if (!extensions.isEmpty()) {
@@ -177,10 +174,10 @@ public class Importer {
 				final boolean projectFileExist = projectFilepath.toFile().exists();
 				if (projectFileExist) {
 					Activator.log("Importing Eclipse project [" + extensionHolder + "]");
-					importProject(monitor, version, extP);
+					importProject(monitor, extP);
 				} else if (isHybrisExtension(extP)) {
 					Activator.log(MessageFormat.format("Trying to create project [{0}] in IDE", extensionHolder));
-					importProject(monitor, version, extP);
+					importProject(monitor, extP);
 
 				}
 				fixModules(monitor, extensionHolder);
@@ -239,7 +236,7 @@ public class Importer {
 	// SmartImportJob is internal API, but it is the only way to run the registered
 	// project configurators (Maven, Gradle, PDE, SAP Commerce) like File > Import does.
 	@SuppressWarnings("restriction")
-	private IProject importProject(final IProgressMonitor monitor, final double version, final IPath extensionFolder)
+	private IProject importProject(final IProgressMonitor monitor, final IPath extensionFolder)
 			throws CoreException, InterruptedException {
 		final SubMonitor progress = SubMonitor.convert(monitor, 12);
 		final SmartImportJob importJob = new SmartImportJob(extensionFolder.toFile(), Collections.emptySet(), true,
@@ -277,55 +274,37 @@ public class Importer {
 				}
 			}
 		}
-		configureImportedProject(project, version, progress);
+		configureImportedProject(project, progress);
 		return project;
 	}
 
 	/**
 	 * Configures a project after Eclipse Smart Import has created it.
 	 * @param project newly imported project
-	 * @param version platform version used for warning preferences
 	 * @param monitor import progress monitor
 	 * @throws CoreException if project or JDK configuration fails
 	 */
-	protected void configureImportedProject(final IProject project, final double version,
-			final IProgressMonitor monitor) throws CoreException {
+	protected void configureImportedProject(final IProject project, final IProgressMonitor monitor) throws CoreException {
 		project.open(monitor);
 		addHybrisNature(project, monitor);
 		final IJavaProject javaProject = JavaCore.create(project);
 		javaProject.open(monitor);
-		fixProjectCompilerSettings(project, javaProject, version);
+		fixProjectCompilerSettings(project, javaProject);
 		// This is required even when the optional classpath-fixing phase is disabled.
 		ProjectJavaRuntime.apply(javaProject, getJavaRuntime(), monitor);
 		javaProject.save(monitor, DEBUG);
 		FixProjectsUtils.removeBuildersFromProject(monitor, project);
 	}
 
-	protected Double convertPlatformVersion(final String platformVersion, final Double def) {
-		final Matcher m = SystemConfig.platformVersionPattern.matcher(platformVersion);
-		Double ret = def;
-		if (m.find()) {
-			try {
-				ret = Double.valueOf(m.group());
-			} catch (final NumberFormatException e) {
-				Activator.log(MessageFormat.format(
-						"Platform version not in SAP format [dd].[dd] but {0}. Falling back to version {1}", m.group(),
-						platformVersion));
-			}
-		}
-		return ret;
-	}
-
-	private void fixProjectCompilerSettings(final IProject project, final IJavaProject javaProject,
-			final double platformVersion) {
+	private void fixProjectCompilerSettings(final IProject project, final IJavaProject javaProject) {
 		// don't fix project or custom extensions
 		if (FixProjectsUtils.isAPlatformExtension(project) && !FixProjectsUtils.isATemplateExtension(project)) {
-			lowerJavaNotificationLevels(javaProject, platformVersion);
+			lowerJavaNotificationLevels(javaProject);
 
 		}
 	}
 
-	private void lowerJavaNotificationLevels(final IJavaProject javaProject, final double platformVersion) {
+	private void lowerJavaNotificationLevels(final IJavaProject javaProject) {
 		javaProject.setOption(JavaCore.COMPILER_PB_EMPTY_STATEMENT, WARNING_MSG);
 		javaProject.setOption(JavaCore.COMPILER_PB_AUTOBOXING, WARNING_MSG);
 		javaProject.setOption(JavaCore.COMPILER_PB_UNUSED_LOCAL, WARNING_MSG);
