@@ -15,43 +15,21 @@
  ******************************************************************************/
 package com.hybris.yps.hyeclipse.handlers;
 
-import org.eclipse.core.commands.AbstractHandler;
-import org.eclipse.core.commands.ExecutionEvent;
-import org.eclipse.core.resources.IProject;
-import org.eclipse.core.resources.ResourcesPlugin;
-import org.eclipse.core.runtime.IProgressMonitor;
-import org.eclipse.core.runtime.IStatus;
-import org.eclipse.core.runtime.Status;
-import org.eclipse.core.runtime.jobs.Job;
+import com.hybris.yps.hyeclipse.wizards.Messages;
 
-import com.hybris.hyeclipse.commons.Constants;
-import com.hybris.yps.hyeclipse.Activator;
-import com.hybris.yps.hyeclipse.utils.BuildUtils;
-
-public class YPlatformCleanAndBuildHandler extends AbstractHandler {
-
-	private static final String CFG_NAME = "yplatform_clean_build";
+/**
+ * Runs the platform Ant clean build ({@code ant clean all}) and rebuilds the
+ * workspace.
+ */
+public class YPlatformCleanAndBuildHandler extends YPlatformRefreshAndBuildHandler {
 
 	@Override
-	public Object execute(ExecutionEvent event) {
+	protected String getConfigName() {
+		return "yplatform_clean_build"; //$NON-NLS-1$
+	}
 
-		Job job = new Job(" Clean and Build") {
-			@Override
-			protected IStatus run(IProgressMonitor monitor) {
-				IProject platform = ResourcesPlugin.getWorkspace().getRoot().getProject(Constants.PLATFROM);
-				try {
-					BuildUtils.refreshAndBuild(monitor, CFG_NAME, platform);
-					monitor.done();
-					return Status.OK_STATUS;
-				} catch (Exception e) {
-					Activator.logError("Failed to synchronize with the platform, see workspace logs for more details", e);
-					throw new IllegalStateException("Failed to synchronize with the platform", e);
-				}
-
-			}
-		};
-		job.setUser(true);
-		job.schedule();
-		return null;
+	@Override
+	protected String getJobName() {
+		return Messages.BuildJob_cleanBuildPlatform;
 	}
 }

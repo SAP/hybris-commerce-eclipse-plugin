@@ -9,6 +9,15 @@ public class Messages extends NLS {
 	public static String AttachSourcesWizard_missingFile;
 	public static String AttachSourcesWizard_missingFile_long;
 	public static String AttachSourcesWizard_title;
+	public static String BuildJob_buildExtension;
+	public static String BuildJob_buildPlatform;
+	public static String BuildJob_building;
+	public static String BuildJob_cleanBuildExtension;
+	public static String BuildJob_cleanBuildPlatform;
+	public static String BuildJob_cleaning;
+	public static String BuildJob_failed;
+	public static String BuildJob_refreshWorkspace;
+	public static String BuildJob_refreshing;
 	public static String CreateWorkingSetWizard_importFailed;
 	public static String CreateWorkingSetWizard_noOptionSelected;
 	public static String CreateWorkingSetWizard_noOptionSelected_long;

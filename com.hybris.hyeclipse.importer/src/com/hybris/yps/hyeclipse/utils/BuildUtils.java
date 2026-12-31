@@ -21,17 +21,15 @@ import java.util.Collections;
 
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IResource;
+import org.eclipse.core.resources.IWorkspace;
+import org.eclipse.core.resources.IWorkspaceDescription;
 import org.eclipse.core.resources.IncrementalProjectBuilder;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.NullProgressMonitor;
-import org.eclipse.core.runtime.Platform;
-import org.eclipse.core.runtime.preferences.ConfigurationScope;
-import org.eclipse.core.runtime.preferences.IEclipsePreferences;
-import org.eclipse.core.runtime.preferences.IPreferencesService;
-import org.eclipse.core.runtime.preferences.IScopeContext;
-import org.eclipse.core.runtime.preferences.InstanceScope;
+import org.eclipse.core.runtime.OperationCanceledException;
+import org.eclipse.debug.core.DebugException;
 import org.eclipse.debug.core.DebugPlugin;
 import org.eclipse.debug.core.ILaunch;
 import org.eclipse.debug.core.ILaunchConfiguration;
@@ -41,9 +39,9 @@ import org.eclipse.debug.core.ILaunchManager;
 import org.eclipse.jdt.core.IJavaProject;
 import org.eclipse.jdt.core.JavaCore;
 import org.eclipse.jdt.launching.IJavaLaunchConfigurationConstants;
-import org.osgi.service.prefs.BackingStoreException;
 
 import com.hybris.hyeclipse.commons.Constants;
+import com.hybris.yps.hyeclipse.Activator;
 
 public class BuildUtils {
 
@@ -69,14 +67,16 @@ public class BuildUtils {
 	 */
 	public static void refreshAndBuild(IProgressMonitor monitor, String cfg, IProject project)
 			throws InvocationTargetException {
-		boolean isAutoBuildEnabled = isAutoBuildEnabled();
-		enableAutoBuild(false);
+		final boolean autoBuilding = isAutoBuilding();
 		String projectLocation = project.getLocation().toString() + File.separator + "build.xml";
 		String projectName = project.getName();
 		if (!projectName.equals(Constants.PLATFROM)) {
 			cfg = cfg + "_" + projectName;
 		}
 		try {
+			if (autoBuilding) {
+				setAutoBuilding(false);
+			}
 			ILaunchConfiguration launchCfg = getLaunchConfig(cfg);
 			if (launchCfg == null) {
 				if (cfg.contains(PLATFORM_BUILD_CONFIG)) {
@@ -101,9 +101,9 @@ public class BuildUtils {
 		} catch (CoreException e) {
 			throw new InvocationTargetException(e);
 		} finally {
-			if (isAutoBuildEnabled) {
-				enableAutoBuild(true);
-			}			
+			if (autoBuilding) {
+				restoreAutoBuilding();
+			}
 		}
 
 	}
@@ -193,13 +193,25 @@ public class BuildUtils {
 		if (launch == null) {
 			return;
 		}
-		while (!launch.isTerminated() && !monitor.isCanceled()) {
+		while (!launch.isTerminated()) {
+			if (monitor.isCanceled()) {
+				terminate(launch);
+				throw new OperationCanceledException();
+			}
 			try {
 				Thread.sleep(200);
 			} catch (InterruptedException e) {
 				Thread.currentThread().interrupt();
 				return;
 			}
+		}
+	}
+
+	private static void terminate(final ILaunch launch) {
+		try {
+			launch.terminate();
+		} catch (DebugException e) {
+			Activator.logError("Failed to terminate the cancelled Ant build", e); //$NON-NLS-1$
 		}
 	}
 
@@ -224,22 +236,37 @@ public class BuildUtils {
 		return null;
 	}
 
-	protected static boolean isAutoBuildEnabled() {
-		IPreferencesService service = Platform.getPreferencesService();
-		String qualifier = ResourcesPlugin.getPlugin().getBundle().getSymbolicName();
-		String key = "description.autobuilding";
-		IScopeContext[] contexts = { InstanceScope.INSTANCE, ConfigurationScope.INSTANCE };
-		return service.getBoolean(qualifier, key, false, contexts);
+	/**
+	 * Returns whether the workspace builds automatically.
+	 *
+	 * @return {@code true} if workspace auto-build is enabled
+	 */
+	public static boolean isAutoBuilding() {
+		return ResourcesPlugin.getWorkspace().getDescription().isAutoBuilding();
 	}
 
-	protected static void enableAutoBuild(boolean enable) {
-		String qualifier = ResourcesPlugin.getPlugin().getBundle().getSymbolicName();
-		IEclipsePreferences node = InstanceScope.INSTANCE.getNode(qualifier);
-		node.putBoolean("description.autobuilding", enable);
+	/**
+	 * Enables or disables the workspace auto-build.
+	 *
+	 * @param enabled {@code true} to enable auto-build
+	 * @throws CoreException if the workspace description cannot be saved
+	 */
+	public static void setAutoBuilding(final boolean enabled) throws CoreException {
+		final IWorkspace workspace = ResourcesPlugin.getWorkspace();
+		final IWorkspaceDescription description = workspace.getDescription();
+		description.setAutoBuilding(enabled);
+		workspace.setDescription(description);
+	}
+
+	/**
+	 * Re-enables the workspace auto-build, logging a failure instead of throwing
+	 * it so that it can be used in {@code finally} blocks.
+	 */
+	public static void restoreAutoBuilding() {
 		try {
-			node.flush();
-		} catch (BackingStoreException e) {
-			throw new IllegalStateException(e);
+			setAutoBuilding(true);
+		} catch (CoreException e) {
+			Activator.logError("Failed to re-enable workspace auto-build", e); //$NON-NLS-1$
 		}
 	}
 }
