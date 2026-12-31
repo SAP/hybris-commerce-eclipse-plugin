@@ -17,7 +17,6 @@ package com.hybris.yps.hyeclipse.utils;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -34,15 +33,12 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.stream.Collectors;
 
-import org.eclipse.core.internal.resources.ResourceException;
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IFolder;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IProjectDescription;
 import org.eclipse.core.resources.IResource;
 import org.eclipse.core.resources.IResourceStatus;
-import org.eclipse.core.resources.IWorkspace;
-import org.eclipse.core.resources.IWorkspaceRoot;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IPath;
@@ -77,10 +73,8 @@ public class Importer {
 	private static final boolean DEBUG = Activator.getDefault().isDebugging();
 
 	private static final String HYBRIS_NATURE_ID = "com.hybris.hyeclipse.tsv.hybris";
-	private static final String SPRING_NATURE_ID = "org.springframework.ide.eclipse.core.springnature";
 	private static final String BROKEN_WST_SETTINGS_FILE = ".settings/org.eclipse.wst.validation.prefs";
 	private static final String BROKEN_WST_SETTINGS_FILE_EXT = "promotionengineservices";
-	private static final String SPRINGBEANS_FILE = ".springBeans";
 
 	private final SystemConfig systemConfig;
 	private IVMInstall javaRuntime;
@@ -155,8 +149,6 @@ public class Importer {
 			if (skipJarScanning) {
 				SkipJarScanningUtils.skipJarScanning(platformHome);
 			}
-
-			fixSpringBeans(monitor);
 		} finally {
 			com.hybris.hyeclipse.commons.Activator.restoreProjectNatureSolutionLookup();
 		}
@@ -243,6 +235,8 @@ public class Importer {
 		});
 	}
 
+	// SmartImportJob is internal API, but it is the only way to run the registered
+	// project configurators (Maven, Gradle, PDE, SAP Commerce) like File > Import does.
 	@SuppressWarnings("restriction")
 	private IProject importProject(final IProgressMonitor monitor, final double version, final IPath extensionFolder)
 			throws CoreException, InterruptedException {
@@ -274,7 +268,7 @@ public class Importer {
 				final IProjectDescription description = ResourcesPlugin.getWorkspace().newProjectDescription(name);
 				description.setLocation(extensionFolder);
 				project.create(description, progress.newChild(3));
-			} catch (ResourceException e) {
+			} catch (CoreException e) {
 				if (e.getStatus().getCode() == IResourceStatus.RESOURCE_EXISTS) {
 					project.open(monitor);
 				} else {
@@ -396,97 +390,6 @@ public class Importer {
 			projCnt++;
 			monitor.worked(projCnt);
 		}
-	}
-
-	private boolean isSpringProject(final IProject project) {
-		boolean springProject = false;
-		try {
-			springProject = project.isOpen() && project.hasNature(SPRING_NATURE_ID);
-		} catch (final CoreException e) {
-			Activator.log(MessageFormat.format("could not check project {0} if that is spring one", project.getName()));
-		}
-		return springProject;
-	}
-
-	private void fixSpringBeans(final IProgressMonitor monitor) {
-		final IWorkspace workspace = ResourcesPlugin.getWorkspace();
-		final IWorkspaceRoot root = workspace.getRoot();
-		final IProject[] projects = root.getProjects();
-		if (projects == null) {
-			return;
-		}
-
-		monitor.setTaskName("Fixing Spring Beans");
-		monitor.beginTask("Fixing Spring Beans", projects.length);
-		monitor.worked(0);
-		for (final IProject project : projects) {
-			monitor.worked(1);
-
-			if (!FixProjectsUtils.isAHybrisExtension(project) || isSpringProject(project)) {
-				continue;
-			}
-
-			final File location = project.getLocation().toFile();
-
-			final File springBeansFile = new File(location, SPRINGBEANS_FILE);
-			// rewriting the lines between : <configs> & </configs>
-			// It is very crude, but it works since the file should be
-			// formatted nicely.
-			final File springBeansFileNew = new File(location, SPRINGBEANS_FILE + ".new");
-
-			// We don't care about the existing one. Just overwrite it
-			// bluntly
-			try (FileWriter fw = new FileWriter(springBeansFileNew)) {
-				fw.write("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
-				fw.write("<beansProjectDescription>\n");
-				fw.write("\t<version>1</version>\n");
-				fw.write("\t<pluginVersion><![CDATA[3.1.0.201210040510-RELEASE]]></pluginVersion>\n");
-				fw.write("\t<configSuffixes>\n");
-				fw.write("\t\t<configSuffix><![CDATA[xml]]></configSuffix>\n");
-				fw.write("\t</configSuffixes>\n");
-				fw.write("\t<enableImports><![CDATA[true]]></enableImports>\n");
-
-				// Recursively find *-spring.xml files
-				final String[] beansFiles = getAllSpringXmlFiles(project);
-
-				fw.write("\t<configs>\n");
-				for (final String beansFile : beansFiles) {
-					final File beanFile = new File(location, beansFile);
-					if (!beanFile.exists()) {
-						continue;
-					}
-
-					fw.write("\t\t<config>");
-					fw.write(beansFile);
-					fw.write("</config>");
-					fw.write("\n");
-				}
-				fw.write("\t</configs>\n");
-
-				fw.write("\t<configSets>\n");
-				fw.write("\t</configSets>\n");
-				fw.write("</beansProjectDescription>\n");
-
-			} catch (final IOException e) {
-				throw new IllegalStateException(
-						"Error while fixing the compiler settings in " + springBeansFile.toString(), e);
-			}
-
-			if (!springBeansFileNew.renameTo(springBeansFile)) {
-				Activator.log(
-						MessageFormat.format("Could not move file {0} -> {1}", springBeansFileNew, springBeansFile));
-			}
-
-		}
-
-	}
-
-	private String[] getAllSpringXmlFiles(final IProject project) {
-		final String projectName = project.getName();
-		return new String[] { //
-				"resources/" + projectName + "-spring.xml", //
-				"web/webroot/WEB-INF/" + projectName + "-web-spring.xml", //
-		};
 	}
 
 	/**
