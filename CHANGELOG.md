@@ -10,6 +10,11 @@
 - Use Apache Commons IO and Lang 3 from the Eclipse release instead of bundled 2016/2017 copies (commons-io 2.5 is affected by CVE-2021-29425); the update site now references the Eclipse 2026-09 repository so dependencies resolve during installation.
 - Stop deleting sources of extension modules that `extensioninfo.xml` does not declare; remove HMC module handling.
 - JUnit integration launches no longer bundle SAP Commerce binaries, keep `@RunWith` runners and run only the selected test method.
+- Merge the TSV Extended bundle into the TSV bundle; existing markers, commands and preferences keep working.
+- Extension wizard waits for the generating Ant build, can be cancelled and no longer blocks the UI thread.
+- Build, import and synchronize actions run as cancellable jobs and restore workspace auto-build afterwards.
+- Remove Spring IDE bean fixing, the unused Ant importer and Ant/debug UI dependencies.
+- Add CI (build, tests, JaCoCo coverage, REUSE) and CodeQL workflows; jars are now reproducible.
 
 ### Distribution and verification
 
