@@ -13,4 +13,5 @@ Require-Bundle: org.junit,
  org.eclipse.debug.core,
  com.hybris.hyeclipse.tsv,
  com.hybris.hyeclipse.tsv.extended,
- com.hybris.hyeclipse.ytypesystem
+ com.hybris.hyeclipse.ytypesystem,
+ com.hybris.hyeclipse.extgen

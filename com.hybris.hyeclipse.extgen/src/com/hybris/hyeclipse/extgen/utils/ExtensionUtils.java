@@ -17,13 +17,14 @@ package com.hybris.hyeclipse.extgen.utils;
 
 import java.io.File;
 import java.io.IOException;
-import java.lang.reflect.InvocationTargetException;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 import javax.xml.parsers.DocumentBuilder;
@@ -45,16 +46,20 @@ import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.IStatus;
+import org.eclipse.core.runtime.OperationCanceledException;
 import org.eclipse.core.runtime.Path;
 import org.eclipse.core.runtime.Status;
+import org.eclipse.debug.core.DebugException;
 import org.eclipse.debug.core.DebugPlugin;
 import org.eclipse.debug.core.ILaunch;
-import org.eclipse.debug.core.ILaunchConfiguration;
 import org.eclipse.debug.core.ILaunchConfigurationType;
 import org.eclipse.debug.core.ILaunchConfigurationWorkingCopy;
 import org.eclipse.debug.core.ILaunchManager;
+import org.eclipse.debug.core.IStreamListener;
 import org.eclipse.debug.core.model.IProcess;
 import org.eclipse.debug.core.model.IStreamMonitor;
+import org.eclipse.debug.core.model.IStreamsProxy;
+import org.eclipse.osgi.util.NLS;
 import org.w3c.dom.Attr;
 import org.w3c.dom.Comment;
 import org.w3c.dom.Document;
@@ -66,7 +71,8 @@ import org.xml.sax.SAXException;
 
 import com.hybris.hyeclipse.commons.Constants;
 import com.hybris.hyeclipse.commons.utils.XmlScannerUtils;
-import com.hybris.yps.hyeclipse.Activator;
+import com.hybris.hyeclipse.extgen.Activator;
+import com.hybris.hyeclipse.extgen.Messages;
 import com.hybris.yps.hyeclipse.ExtensionHolder;
 import com.hybris.yps.hyeclipse.extensionmods.ExtensionModuleTrimmer;
 import com.hybris.yps.hyeclipse.utils.FixProjectsUtils;
@@ -81,6 +87,8 @@ public class ExtensionUtils {
 	private static final String NAME_KEY = "input.name";
 	private static final String PACKAGE_KEY = "input.package";
 	private static final String CFG_NAME = "yplatform_extgen";
+	private static final String BUILD_FAILED = "BUILD FAILED"; //$NON-NLS-1$
+	private static final long POLL_INTERVAL_MILLIS = 200;
 	
 	private ExtensionUtils() {
 		throw new IllegalStateException("utility class");
@@ -121,62 +129,137 @@ public class ExtensionUtils {
 	}
 
 	/**
-	 * Runs extgen ant target
+	 * Runs the extgen Ant target and waits until the build has finished. The
+	 * launch configuration is not saved, so no launch configurations accumulate
+	 * in the workspace.
 	 * 
 	 * @param monitor
-	 *            {@link IProgressMonitor}
+	 *            {@link IProgressMonitor}; cancelling it terminates the build
 	 * @param extensionName
 	 *            name of extension
 	 * @param packageName
 	 *            name of the extension package
 	 * @param template
 	 *            extension template
-	 * @throws InvocationTargetException
+	 * @throws CoreException
+	 *             if the build cannot be launched or fails
+	 * @throws OperationCanceledException
+	 *             if the monitor is cancelled before the build finished
 	 */
 	public static void runExtgen(IProgressMonitor monitor, String extensionName, String packageName, String template)
-			throws InvocationTargetException {
-		try {
-			Map<String, String> properties = new HashMap<>();
-			properties.put(TEMPLATE_KEY, template);
-			properties.put(NAME_KEY, extensionName);
-			properties.put(PACKAGE_KEY, packageName);
+			throws CoreException {
+		Map<String, String> properties = new HashMap<>();
+		properties.put(TEMPLATE_KEY, template);
+		properties.put(NAME_KEY, extensionName);
+		properties.put(PACKAGE_KEY, packageName);
 
-			ILaunchConfigurationType type = DebugPlugin.getDefault().getLaunchManager()
-					.getLaunchConfigurationType("org.eclipse.ant.AntLaunchConfigurationType");
+		ILaunchConfigurationType type = DebugPlugin.getDefault().getLaunchManager()
+				.getLaunchConfigurationType("org.eclipse.ant.AntLaunchConfigurationType"); //$NON-NLS-1$
 
-			ILaunchConfigurationWorkingCopy config = null;
-			config = type.newInstance(null, CFG_NAME);
-			config.setAttribute("org.eclipse.ui.externaltools.ATTR_ANT_TARGETS", "extgen");
-			config.setAttribute("org.eclipse.ui.externaltools.ATTR_CAPTURE_OUTPUT", true);
-			config.setAttribute("org.eclipse.ui.externaltools.ATTR_LOCATION", "${workspace_loc:/platform/build.xml}");
-			config.setAttribute("org.eclipse.ui.externaltools.ATTR_SHOW_CONSOLE", true);
-			config.setAttribute("org.eclipse.ui.externaltools.ATTR_ANT_PROPERTIES", properties);
-			config.setAttribute("org.eclipse.ant.ui.DEFAULT_VM_INSTALL", true);
-			config.setAttribute("org.eclipse.jdt.launching.MAIN_TYPE",
-					"org.eclipse.ant.internal.launching.remote.InternalAntRunner");
-			config.setAttribute("org.eclipse.jdt.launching.PROJECT_ATTR", "platform");
-			config.setAttribute("org.eclipse.jdt.launching.SOURCE_PATH_PROVIDER",
-					"org.eclipse.ant.ui.AntClasspathProvider");
-			config.setAttribute("process_factory_id", "org.eclipse.ant.ui.remoteAntProcessFactory");
-			config.setAttribute("org.eclipse.debug.core.ATTR_REFRESH_SCOPE", "${workspace}");
-			ILaunchConfiguration launchCfg = config.doSave();
-			ILaunch launch = launchCfg.launch(ILaunchManager.RUN_MODE, monitor);
-			final boolean[] buildWasSuccessful = new boolean[] { true };
-			for (IProcess proc : launch.getProcesses()) {
-				proc.getStreamsProxy().getErrorStreamMonitor().addListener((String text, IStreamMonitor m) -> {
-					if (text.contains("BUILD FAILED")) {
-						buildWasSuccessful[0] = false;
-					}
-				});
-			}
-			if (!buildWasSuccessful[0]) {
-				throw new CoreException(new Status(IStatus.ERROR, "com.hybris.hyeclipse.extgen", "Ant build failed"));
-			}
+		ILaunchConfigurationWorkingCopy config = type.newInstance(null, CFG_NAME);
+		config.setAttribute("org.eclipse.ui.externaltools.ATTR_ANT_TARGETS", "extgen"); //$NON-NLS-1$ //$NON-NLS-2$
+		config.setAttribute("org.eclipse.ui.externaltools.ATTR_CAPTURE_OUTPUT", true); //$NON-NLS-1$
+		config.setAttribute("org.eclipse.ui.externaltools.ATTR_LOCATION", "${workspace_loc:/platform/build.xml}"); //$NON-NLS-1$ //$NON-NLS-2$
+		config.setAttribute("org.eclipse.ui.externaltools.ATTR_SHOW_CONSOLE", true); //$NON-NLS-1$
+		config.setAttribute("org.eclipse.ui.externaltools.ATTR_ANT_PROPERTIES", properties); //$NON-NLS-1$
+		config.setAttribute("org.eclipse.ant.ui.DEFAULT_VM_INSTALL", true); //$NON-NLS-1$
+		config.setAttribute("org.eclipse.jdt.launching.MAIN_TYPE", //$NON-NLS-1$
+				"org.eclipse.ant.internal.launching.remote.InternalAntRunner"); //$NON-NLS-1$
+		config.setAttribute("org.eclipse.jdt.launching.PROJECT_ATTR", "platform"); //$NON-NLS-1$ //$NON-NLS-2$
+		config.setAttribute("org.eclipse.jdt.launching.SOURCE_PATH_PROVIDER", //$NON-NLS-1$
+				"org.eclipse.ant.ui.AntClasspathProvider"); //$NON-NLS-1$
+		config.setAttribute("process_factory_id", "org.eclipse.ant.ui.remoteAntProcessFactory"); //$NON-NLS-1$ //$NON-NLS-2$
+		config.setAttribute("org.eclipse.debug.core.ATTR_REFRESH_SCOPE", "${workspace}"); //$NON-NLS-1$ //$NON-NLS-2$
+		ILaunch launch = config.launch(ILaunchManager.RUN_MODE, monitor);
+		waitForAntBuild(launch, monitor);
+	}
 
-		} catch (CoreException e) {
-			throw new InvocationTargetException(e);
+	/**
+	 * Waits until all processes of the given Ant launch have terminated and
+	 * checks whether the build succeeded.
+	 * 
+	 * @param launch
+	 *            the Ant launch to wait for
+	 * @param monitor
+	 *            {@link IProgressMonitor}; cancelling it terminates the launch
+	 * @throws CoreException
+	 *             if the launch is missing, a process ended with a non-zero exit
+	 *             code or the output reported {@value #BUILD_FAILED}
+	 * @throws OperationCanceledException
+	 *             if the monitor is cancelled or the thread is interrupted
+	 *             before the launch has terminated
+	 */
+	public static void waitForAntBuild(ILaunch launch, IProgressMonitor monitor) throws CoreException {
+		if (launch == null) {
+			throw new CoreException(new Status(IStatus.ERROR, Activator.PLUGIN_ID, Messages.ExtensionUtils_no_launch));
 		}
+		final AtomicBoolean buildFailed = new AtomicBoolean(false);
+		final IStreamListener listener = (String text, IStreamMonitor streamMonitor) -> {
+			if (text.contains(BUILD_FAILED)) {
+				buildFailed.set(true);
+			}
+		};
+		final List<IStreamMonitor> streamMonitors = getStreamMonitors(launch);
+		for (IStreamMonitor streamMonitor : streamMonitors) {
+			// register and inspect already buffered output atomically, so no output is missed
+			synchronized (streamMonitor) {
+				streamMonitor.addListener(listener);
+				listener.streamAppended(streamMonitor.getContents(), streamMonitor);
+			}
+		}
+		try {
+			while (!launch.isTerminated()) {
+				if (monitor.isCanceled()) {
+					terminate(launch);
+					throw new OperationCanceledException();
+				}
+				Thread.sleep(POLL_INTERVAL_MILLIS);
+			}
+		} catch (InterruptedException e) {
+			Thread.currentThread().interrupt();
+			terminate(launch);
+			throw new OperationCanceledException();
+		} finally {
+			for (IStreamMonitor streamMonitor : streamMonitors) {
+				streamMonitor.removeListener(listener);
+			}
+		}
+		for (IProcess process : launch.getProcesses()) {
+			final int exitValue = process.getExitValue();
+			if (exitValue != 0) {
+				throw new CoreException(new Status(IStatus.ERROR, Activator.PLUGIN_ID,
+						NLS.bind(Messages.ExtensionUtils_exit_code, Integer.valueOf(exitValue))));
+			}
+		}
+		if (buildFailed.get()) {
+			throw new CoreException(new Status(IStatus.ERROR, Activator.PLUGIN_ID, Messages.ExtensionUtils_build_failed));
+		}
+	}
 
+	private static List<IStreamMonitor> getStreamMonitors(ILaunch launch) {
+		final List<IStreamMonitor> streamMonitors = new ArrayList<>();
+		for (IProcess process : launch.getProcesses()) {
+			final IStreamsProxy streamsProxy = process.getStreamsProxy();
+			if (streamsProxy != null) {
+				addIfNotNull(streamMonitors, streamsProxy.getOutputStreamMonitor());
+				addIfNotNull(streamMonitors, streamsProxy.getErrorStreamMonitor());
+			}
+		}
+		return streamMonitors;
+	}
+
+	private static void addIfNotNull(List<IStreamMonitor> streamMonitors, IStreamMonitor streamMonitor) {
+		if (streamMonitor != null) {
+			streamMonitors.add(streamMonitor);
+		}
+	}
+
+	private static void terminate(ILaunch launch) {
+		try {
+			launch.terminate();
+		} catch (DebugException e) {
+			Activator.logError("Failed to terminate extgen Ant build", e); //$NON-NLS-1$
+		}
 	}
 
 	/**
