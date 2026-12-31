@@ -57,7 +57,6 @@
 		<module>com.hybris.hyeclipse.ytypesystem</module>
 		<module>com.hybris.hyeclipse.platform</module>
 		<module>com.hybris.hyeclipse.tsv</module>
-		<module>com.hybris.hyeclipse.tsv.extended</module>
 		<module>com.hybris.hyeclipse.extgen</module>
 		<module>com.hybris.hyeclipse.junit</module>
 		<module>com.hybris.hyeclipse.feature</module>

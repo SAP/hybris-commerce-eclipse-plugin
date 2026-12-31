@@ -31,10 +31,12 @@ import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.OperationCanceledException;
 import org.eclipse.core.runtime.SubMonitor;
+import org.eclipse.osgi.util.NLS;
 
-import com.hybris.hyeclipse.tsv.validator.ItemsXmlValidator;
 import com.hybris.hyeclipse.commons.validation.ValidationResult;
 import com.hybris.hyeclipse.commons.validation.ValidationResult.State;
+import com.hybris.hyeclipse.tsv.Messages;
+import com.hybris.hyeclipse.tsv.validator.ItemsXmlValidator;
 
 abstract class TsvBuilder extends IncrementalProjectBuilder {
 
@@ -100,7 +102,7 @@ abstract class TsvBuilder extends IncrementalProjectBuilder {
 			if (subMonitor.isCanceled()) {
 				throw new OperationCanceledException("TSV Check cancelled");
 			}
-			subMonitor.subTask("Checking typesystem: " + file.getFullPath());
+			subMonitor.subTask(NLS.bind(Messages.TsvBuilder_checking, file.getFullPath()));
 			
 			processResults(file, validator.analyze(file, subMonitor.newChild(4)), subMonitor.newChild(1));
 			
@@ -109,7 +111,7 @@ abstract class TsvBuilder extends IncrementalProjectBuilder {
 
 	private void processResults(final IFile file, final Collection<ValidationResult> results,
 			final IProgressMonitor monitor) throws CoreException {
-        final SubMonitor progress = SubMonitor.convert(monitor, "Processing results", results.size());
+        final SubMonitor progress = SubMonitor.convert(monitor, Messages.TsvBuilder_processing, results.size());
         deleteMarkers(file);
 		for (final ValidationResult result : results) {
 			if (result.getState() == State.FAIL || result.getState() == State.ERROR) {

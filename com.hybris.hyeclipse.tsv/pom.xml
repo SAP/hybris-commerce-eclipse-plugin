@@ -13,7 +13,7 @@
 	<artifactId>com.hybris.hyeclipse.tsv</artifactId>
 	<packaging>eclipse-plugin</packaging>
 	<name>SAP Commerce Cloud - Eclipse plugin TSV </name>
-	<description>hyEclipse Extended Type System Validation</description>
+	<description>hyEclipse Type System Validation</description>
 	
 </project>
 

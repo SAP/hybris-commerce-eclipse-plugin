@@ -59,12 +59,6 @@ SPDX-FileCopyrightText = "2006 SAP SE or an SAP affiliate company and *Eclipse P
 SPDX-License-Identifier = "Apache-2.0"
 
 [[annotations]]
-path = "com.hybris.hyeclipse.tsv.extended/**"
-precedence = "aggregate"
-SPDX-FileCopyrightText = "2006 SAP SE or an SAP affiliate company and *Eclipse Plugin for SAP Commerce* contributors"
-SPDX-License-Identifier = "Apache-2.0"
-
-[[annotations]]
 path = "com.hybris.hyeclipse.ytypesystem/**"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2006 SAP SE or an SAP affiliate company and *Eclipse Plugin for SAP Commerce* contributors"

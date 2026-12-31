@@ -78,12 +78,6 @@ limitations under the License.
          unpack="false"/>
 
    <plugin
-         id="com.hybris.hyeclipse.tsv.extended"
-         download-size="0"
-         install-size="0"
-         version="0.0.0"/>
-
-   <plugin
          id="com.hybris.hyeclipse.platform"
          download-size="0"
          install-size="0"

@@ -52,11 +52,6 @@
 		</dependency>
 		<dependency>
 			<groupId>com.hybris.hyeclipse</groupId>
-			<artifactId>com.hybris.hyeclipse.tsv.extended</artifactId>
-			<version>${project.version}</version>
-		</dependency>
-		<dependency>
-			<groupId>com.hybris.hyeclipse</groupId>
 			<artifactId>com.hybris.hyeclipse.extgen</artifactId>
 			<version>${project.version}</version>
 		</dependency>
