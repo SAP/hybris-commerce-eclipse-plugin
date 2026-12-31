@@ -38,6 +38,7 @@ import org.eclipse.ui.PlatformUI;
 import org.osgi.service.prefs.BackingStoreException;
 
 import com.hybris.hyeclipse.extgen.Activator;
+import com.hybris.hyeclipse.extgen.Messages;
 import com.hybris.hyeclipse.extgen.utils.ExtensionUtils;
 import com.hybris.hyeclipse.extgen.utils.PathUtils;
 
@@ -57,9 +58,9 @@ public class NewExtensionWizardPage extends WizardPage {
 	private static final String PLUGIN_ID = "com.hybris.hyeclipse.preferences";
 
 	public NewExtensionWizardPage(ISelection selection) {
-		super("wizardPage");
-		setTitle("New Extension");
-		setDescription("This wizard creates a new Hybris extension.");
+		super("wizardPage"); //$NON-NLS-1$
+		setTitle(Messages.NewExtensionWizardPage_title);
+		setDescription(Messages.NewExtensionWizardPage_description);
 	}
 
 	@Override
@@ -70,15 +71,15 @@ public class NewExtensionWizardPage extends WizardPage {
 		layout.numColumns = 3;
 		layout.verticalSpacing = 9;
 
-		extensionNameText = prepareTextGUI(container, "&Name:", 2);
-		extensionPackageText = prepareTextGUI(container, "&Package:", 2);
-		extensionTemplateCombo = prepareComboGUI(container, "&Template:", 2);
-		extensionDirectoryField = prepareDirectoryFieldEditorGUI(container, " extension location: ");
+		extensionNameText = prepareTextGUI(container, Messages.NewExtensionWizardPage_name, 2);
+		extensionPackageText = prepareTextGUI(container, Messages.NewExtensionWizardPage_package, 2);
+		extensionTemplateCombo = prepareComboGUI(container, Messages.NewExtensionWizardPage_template, 2);
+		extensionDirectoryField = prepareDirectoryFieldEditorGUI(container, Messages.NewExtensionWizardPage_location);
 
-		coreModuleCheckbox = prepareCheckboxGUI(container, "&Core module", 1, true);
-		webModuleCheckbox = prepareCheckboxGUI(container, "&Web module", 2, false);
-		autoImportCheckbox = prepareCheckboxGUI(container, "&Auto import", 3, true);
-		workingSetCombo = prepareComboGUI(container, "&Working Set:", 2);
+		coreModuleCheckbox = prepareCheckboxGUI(container, Messages.NewExtensionWizardPage_core_module, 1, true);
+		webModuleCheckbox = prepareCheckboxGUI(container, Messages.NewExtensionWizardPage_web_module, 2, false);
+		autoImportCheckbox = prepareCheckboxGUI(container, Messages.NewExtensionWizardPage_auto_import, 3, true);
+		workingSetCombo = prepareComboGUI(container, Messages.NewExtensionWizardPage_working_set, 2);
 		initialize();
 		dialogChanged();
 		setControl(container);
@@ -142,40 +143,36 @@ public class NewExtensionWizardPage extends WizardPage {
 			webModuleCheckbox.setEnabled(true);
 		}
 		if (extensionName.length() == 0) {
-			updateStatus("Extension name must be specified");
+			updateStatus(Messages.NewExtensionWizardPage_name_required);
 			return;
 		}
 
 		if (namePattern.matcher(extensionName).find()) {
-			updateStatus("Extension name must be valid");
+			updateStatus(Messages.NewExtensionWizardPage_name_invalid);
 			return;
 		}
 		if (packageName.length() == 0) {
-			updateStatus("Extension package must be specified");
+			updateStatus(Messages.NewExtensionWizardPage_package_required);
 			return;
 		}
 		if (packagePattern.matcher(packageName).find()) {
-			updateStatus("Package name must be valid");
+			updateStatus(Messages.NewExtensionWizardPage_package_invalid);
 			return;
 		}
 		if (templateName.length() == 0 || !ExtensionUtils.getTemplates().contains(templateName)) {
-			updateStatus("Template name must be specified correctly");
+			updateStatus(Messages.NewExtensionWizardPage_template_invalid);
 			return;
 		}
 		if (saveLocation.getAbsolutePath().length() == 0) {
-			updateStatus("Save location must be specified");
+			updateStatus(Messages.NewExtensionWizardPage_location_required);
 			return;
 		}
 		if (!saveLocation.exists()) {
-			updateStatus("Location must exist");
+			updateStatus(Messages.NewExtensionWizardPage_location_not_exists);
 			return;
 		}
 		if (!saveLocation.isDirectory()) {
-			updateStatus("Location must be a directory");
-			return;
-		}
-		if (!saveLocation.isDirectory()) {
-			updateStatus("Location must be a directory");
+			updateStatus(Messages.NewExtensionWizardPage_location_not_directory);
 			return;
 		}
 		updateStatus(null);

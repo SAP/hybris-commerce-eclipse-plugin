@@ -18,14 +18,14 @@
 		point="org.eclipse.ui.newWizards">
 		<category
         id="sapHybris"
-        name="SAP">
+        name="%sapCategoryName">
 		</category>
 		<wizard
         category="sapHybris"
         class="com.hybris.hyeclipse.extgen.wizards.NewExtensionWizard"
         descriptionImage="icon/hybris.ico"
         id="com.hybris.hyeclipse.extgen.wizards.NewExtensionWizard"
-        name="New Extension">
+        name="%newExtensionWizardName">
 		</wizard>
 	</extension>
 </plugin>
