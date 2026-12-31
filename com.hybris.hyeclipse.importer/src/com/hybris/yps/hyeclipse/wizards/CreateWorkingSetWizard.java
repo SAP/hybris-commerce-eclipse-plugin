@@ -73,8 +73,11 @@ public class CreateWorkingSetWizard extends Wizard {
 		};
 
 		try {
-			new ProgressMonitorDialog(getContainer().getShell()).run(true, false, importer);
-		} catch (InvocationTargetException | InterruptedException e) {  // NOSONAR
+			new ProgressMonitorDialog(getContainer().getShell()).run(true, true, importer);
+		} catch (InterruptedException e) {
+			// cancelled by the user; ModalContext reports cancellation as InterruptedException
+			return false;
+		} catch (InvocationTargetException e) {
 			Activator.logError(Messages.CreateWorkingSetWizard_importFailed, e);
 			MessageDialog.openError(this.page.getControl().getShell(), Messages.CreateWorkingSetWizard_importFailed, e.getMessage());
 			return false;

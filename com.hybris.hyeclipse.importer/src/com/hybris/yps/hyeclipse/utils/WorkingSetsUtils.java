@@ -37,6 +37,7 @@ import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IWorkspaceRoot;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.IProgressMonitor;
+import org.eclipse.core.runtime.OperationCanceledException;
 import org.eclipse.ui.IWorkbench;
 import org.eclipse.ui.IWorkingSet;
 import org.eclipse.ui.IWorkingSetManager;
@@ -163,6 +164,7 @@ public class WorkingSetsUtils {
 			}
 
 			monitor.worked(2);
+			checkCanceled(monitor);
 			// Create Working Set per comment
 			IWorkbench workbench = PlatformUI.getWorkbench();
 			IWorkingSetManager manager = workbench.getWorkingSetManager();
@@ -211,6 +213,7 @@ public class WorkingSetsUtils {
 		monitor.beginTask("Creating Working Sets", allProjects.length);
 		int projectsProcessed = 0;
 		for (IProject project : allProjects) {
+			checkCanceled(monitor);
 			// projects to ignore
 			if (project.getName().equals("RemoteSystemsTempFiles") || project.getName().equals(Constants.PLATFROM) || project.getName().equals("config"))
 			{ 
@@ -242,5 +245,10 @@ public class WorkingSetsUtils {
 			}
 		}
 	}
-		
+
+	private static void checkCanceled(final IProgressMonitor monitor) {
+		if (monitor.isCanceled()) {
+			throw new OperationCanceledException();
+		}
+	}
 }

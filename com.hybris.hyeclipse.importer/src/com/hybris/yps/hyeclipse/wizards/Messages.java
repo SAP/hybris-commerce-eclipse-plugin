@@ -53,8 +53,6 @@ public class Messages extends NLS {
 	public static String ProjectJavaRuntime_prepare_job;
 	public static String ShellImporter_console_title;
 	public static String ShellImporter_updating_dependencies;
-	public static String SynchronizePlatformWizard_5;
-	public static String SynchronizePlatformWizard_6;
 	public static String SynchronizePlatformWizard_missingPlatformDirectoryError;
 	public static String SynchronizePlatformWizard_synchronizeError;
 	static {
