@@ -18,6 +18,7 @@ public class Messages extends NLS {
 	public static String HyEclipsePreferencePage_ant_goal;
 	public static String HyEclipsePreferencePage_ant_jdk;
 	public static String HyEclipsePreferencePage_ant_settings;
+	public static String HyEclipsePreferencePage_description;
 	public static String HyEclipsePreferencePage_jdk_information;
 	public static String HyEclipsePreferencePage_shell_information;
 	public static String HyEclipsePreferencePage_shell_path;

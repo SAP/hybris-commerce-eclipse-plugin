@@ -709,7 +709,6 @@ public class Importer {
 			}
 			if (activeRoleEnvPropertyFile.exists()) {
 				// extract currently enabled role & instance from active-role-env.properties
-				// https://wiki.hybris.com/display/RD/hybris+server+roles)
 				final Properties prop = new Properties();
 				try (InputStream input = new FileInputStream(activeRoleEnvPropertyFile.getLocation().toFile())) {
 					prop.load(input);
