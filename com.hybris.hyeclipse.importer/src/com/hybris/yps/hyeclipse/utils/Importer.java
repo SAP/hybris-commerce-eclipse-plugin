@@ -28,6 +28,7 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -73,6 +74,18 @@ public class Importer {
 	private static final boolean DEBUG = Activator.getDefault().isDebugging();
 
 	private static final String HYBRIS_NATURE_ID = "com.hybris.hyeclipse.tsv.hybris";
+	private static final String BACKOFFICE_LIB = "/backoffice/web/webroot/WEB-INF/lib/";
+	/** Backoffice libraries that dependent extensions compile against, so backoffice must export them. */
+	private static final List<String> EXPORTED_BACKOFFICE_JAR_PREFIXES = List.of("backoffice-core-",
+			"backoffice-widgets-", "cockpitframework-", "cockpitcore-", "cockpittesting-", "cockpitwidgets-",
+			"cockpit-", "zk", "zul-", "zcommon-");
+	/** Addons whose extensioninfo.xml does not declare a project they need on the classpath. */
+	private static final Map<String, String> ADDON_DEPENDENCIES = Map.of(
+			"orderselfserviceaddon", "acceleratorstorefrontcommons",
+			"notificationaddon", "acceleratorstorefrontcommons",
+			"customerinterestsaddon", "acceleratorstorefrontcommons",
+			"consignmenttrackingaddon", "acceleratorstorefrontcommons",
+			"stocknotificationaddon", "notificationfacades");
 	private static final String BROKEN_WST_SETTINGS_FILE = ".settings/org.eclipse.wst.validation.prefs";
 	private static final String BROKEN_WST_SETTINGS_FILE_EXT = "promotionengineservices";
 
@@ -415,29 +428,13 @@ public class Importer {
 	 * @throws JavaModelException
 	 */
 	private void fixAddons(final IProgressMonitor monitor, final IJavaProject javaProject) throws JavaModelException {
-
-		final String projectName = javaProject.getProject().getName();
-
-		if ("orderselfserviceaddon".equals(projectName) || "notificationaddon".equals(projectName)
-				|| "customerinterestsaddon".equals(projectName) || "consignmenttrackingaddon".equals(projectName)) {
-
-			final IProject acceleratorstorefrontcommonsProject = ResourcesPlugin.getWorkspace().getRoot()
-					.getProject("acceleratorstorefrontcommons");
-			if (acceleratorstorefrontcommonsProject != null && acceleratorstorefrontcommonsProject.exists()
-					&& !javaProject.isOnClasspath(acceleratorstorefrontcommonsProject)) {
-				FixProjectsUtils.addToClassPath(acceleratorstorefrontcommonsProject, IClasspathEntry.CPE_PROJECT,
-						javaProject, monitor);
-			}
+		final String dependency = ADDON_DEPENDENCIES.get(javaProject.getProject().getName());
+		if (dependency == null) {
+			return;
 		}
-
-		if ("stocknotificationaddon".equals(projectName)) {
-			final IProject notificationfacadesProject = ResourcesPlugin.getWorkspace().getRoot()
-					.getProject("notificationfacades");
-			if (notificationfacadesProject != null && notificationfacadesProject.exists()
-					&& !javaProject.isOnClasspath(notificationfacadesProject)) {
-				FixProjectsUtils.addToClassPath(notificationfacadesProject, IClasspathEntry.CPE_PROJECT, javaProject,
-						monitor);
-			}
+		final IProject dependencyProject = ResourcesPlugin.getWorkspace().getRoot().getProject(dependency);
+		if (dependencyProject.exists() && !javaProject.isOnClasspath(dependencyProject)) {
+			FixProjectsUtils.addToClassPath(dependencyProject, IClasspathEntry.CPE_PROJECT, javaProject, monitor);
 		}
 	}
 
@@ -456,22 +453,8 @@ public class Importer {
 			boolean change = false;
 			for (final IClasspathEntry classpathEntry : classPathEntries) {
 				// fix jar files
-				if (classpathEntry.getEntryKind() == IClasspathEntry.CPE_LIBRARY && (classpathEntry.getPath().toString()
-						.contains("/backoffice/web/webroot/WEB-INF/lib/backoffice-core-")
-						|| classpathEntry.getPath().toString()
-								.contains("/backoffice/web/webroot/WEB-INF/lib/backoffice-widgets-")
-						|| classpathEntry.getPath().toString()
-								.contains("/backoffice/web/webroot/WEB-INF/lib/cockpitframework-")
-						|| classpathEntry.getPath().toString()
-								.contains("/backoffice/web/webroot/WEB-INF/lib/cockpitcore-")
-						|| classpathEntry.getPath().toString()
-								.contains("/backoffice/web/webroot/WEB-INF/lib/cockpittesting-")
-						|| classpathEntry.getPath().toString()
-								.contains("/backoffice/web/webroot/WEB-INF/lib/cockpitwidgets-")
-						|| classpathEntry.getPath().toString().contains("/backoffice/web/webroot/WEB-INF/lib/cockpit-")
-						|| classpathEntry.getPath().toString().contains("/backoffice/web/webroot/WEB-INF/lib/zk")
-						|| classpathEntry.getPath().toString().contains("/backoffice/web/webroot/WEB-INF/lib/zul-")
-						|| classpathEntry.getPath().toString().contains("/backoffice/web/webroot/WEB-INF/lib/zcommon-"))
+				if (classpathEntry.getEntryKind() == IClasspathEntry.CPE_LIBRARY
+						&& isExportedBackofficeJar(classpathEntry.getPath().toString())
 						&& !classpathEntry.isExported()) {
 					change = true;
 					final IClasspathEntry clonedEntry = JavaCore.newLibraryEntry(classpathEntry.getPath(),
@@ -487,6 +470,15 @@ public class Importer {
 						monitor);
 			}
 		}
+	}
+
+	private static boolean isExportedBackofficeJar(final String path) {
+		for (final String prefix : EXPORTED_BACKOFFICE_JAR_PREFIXES) {
+			if (path.contains(BACKOFFICE_LIB + prefix)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private void removeJarFilesThatDontExist(final IProgressMonitor monitor, final IProject project,
