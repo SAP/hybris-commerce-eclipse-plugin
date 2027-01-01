@@ -202,10 +202,8 @@ public class ModuleTableViewer {
 		
 		// Column 1 : nothing
 		editors[0] = null;
-		// Columns 2,3,4 : checkboxes
 		editors[1] = new CheckboxCellEditor(table);
 		editors[2] = new CheckboxCellEditor(table);
-		editors[3] = new CheckboxCellEditor(table);
 		
 		// Assign the cell editors to the viewer 
 		tableViewer.setCellEditors(editors);
