@@ -17,7 +17,6 @@ package com.hybris.yps.hyeclipse.utils;
 
 import java.io.File;
 import java.io.FileInputStream;
-import java.io.FileWriter;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -29,20 +28,17 @@ import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 import java.util.Set;
-import java.util.regex.Matcher;
 import java.util.stream.Collectors;
 
-import org.eclipse.core.internal.resources.ResourceException;
 import org.eclipse.core.resources.IFile;
 import org.eclipse.core.resources.IFolder;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IProjectDescription;
 import org.eclipse.core.resources.IResource;
 import org.eclipse.core.resources.IResourceStatus;
-import org.eclipse.core.resources.IWorkspace;
-import org.eclipse.core.resources.IWorkspaceRoot;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IPath;
@@ -68,6 +64,7 @@ import com.hybris.hyeclipse.commons.config.SystemConfigRepository;
 import com.hybris.yps.hyeclipse.Activator;
 import com.hybris.yps.hyeclipse.ExtensionHolder;
 import com.hybris.yps.hyeclipse.preferences.AntJavaRuntime;
+import com.hybris.yps.hyeclipse.wizards.Messages;
 
 public class Importer {
 
@@ -77,10 +74,20 @@ public class Importer {
 	private static final boolean DEBUG = Activator.getDefault().isDebugging();
 
 	private static final String HYBRIS_NATURE_ID = "com.hybris.hyeclipse.tsv.hybris";
-	private static final String SPRING_NATURE_ID = "org.springframework.ide.eclipse.core.springnature";
+	private static final String BACKOFFICE_LIB = "/backoffice/web/webroot/WEB-INF/lib/";
+	/** Backoffice libraries that dependent extensions compile against, so backoffice must export them. */
+	private static final List<String> EXPORTED_BACKOFFICE_JAR_PREFIXES = List.of("backoffice-core-",
+			"backoffice-widgets-", "cockpitframework-", "cockpitcore-", "cockpittesting-", "cockpitwidgets-",
+			"cockpit-", "zk", "zul-", "zcommon-");
+	/** Addons whose extensioninfo.xml does not declare a project they need on the classpath. */
+	private static final Map<String, String> ADDON_DEPENDENCIES = Map.of(
+			"orderselfserviceaddon", "acceleratorstorefrontcommons",
+			"notificationaddon", "acceleratorstorefrontcommons",
+			"customerinterestsaddon", "acceleratorstorefrontcommons",
+			"consignmenttrackingaddon", "acceleratorstorefrontcommons",
+			"stocknotificationaddon", "notificationfacades");
 	private static final String BROKEN_WST_SETTINGS_FILE = ".settings/org.eclipse.wst.validation.prefs";
 	private static final String BROKEN_WST_SETTINGS_FILE_EXT = "promotionengineservices";
-	private static final String SPRINGBEANS_FILE = ".springBeans";
 
 	private final SystemConfig systemConfig;
 	private IVMInstall javaRuntime;
@@ -155,8 +162,6 @@ public class Importer {
 			if (skipJarScanning) {
 				SkipJarScanningUtils.skipJarScanning(platformHome);
 			}
-
-			fixSpringBeans(monitor);
 		} finally {
 			com.hybris.hyeclipse.commons.Activator.restoreProjectNatureSolutionLookup();
 		}
@@ -167,13 +172,11 @@ public class Importer {
 			throws CoreException, InterruptedException {
 		Activator.log("Retrieving extensions not in workspace");
 
-		final double version = convertPlatformVersion(config.getPlatformVersion(), SystemConfig.PLATFORM_V_22_11);
-
 		final Collection<ExtensionHolder> extensions = FixProjectsUtils
 				.getExtensionsNotInWorkspace(platformHome.getAbsolutePath());
 		if (!extensions.isEmpty()) {
-			monitor.setTaskName("Importing extensions");
-			monitor.beginTask("Importing extensions", extensions.size());
+			monitor.setTaskName(Messages.Importer_importingExtensions);
+			monitor.beginTask(Messages.Importer_importingExtensions, extensions.size());
 			int progress = 0;
 			for (final ExtensionHolder extensionHolder : extensions) {
 				if (monitor.isCanceled()) {
@@ -184,11 +187,10 @@ public class Importer {
 				final boolean projectFileExist = projectFilepath.toFile().exists();
 				if (projectFileExist) {
 					Activator.log("Importing Eclipse project [" + extensionHolder + "]");
-					importProject(monitor, version, extP);
-					// fix the modules (e.g. remove hmc module if not needed)
+					importProject(monitor, extP);
 				} else if (isHybrisExtension(extP)) {
 					Activator.log(MessageFormat.format("Trying to create project [{0}] in IDE", extensionHolder));
-					importProject(monitor, version, extP);
+					importProject(monitor, extP);
 
 				}
 				fixModules(monitor, extensionHolder);
@@ -244,8 +246,10 @@ public class Importer {
 		});
 	}
 
+	// SmartImportJob is internal API, but it is the only way to run the registered
+	// project configurators (Maven, Gradle, PDE, SAP Commerce) like File > Import does.
 	@SuppressWarnings("restriction")
-	private IProject importProject(final IProgressMonitor monitor, final double version, final IPath extensionFolder)
+	private IProject importProject(final IProgressMonitor monitor, final IPath extensionFolder)
 			throws CoreException, InterruptedException {
 		final SubMonitor progress = SubMonitor.convert(monitor, 12);
 		final SmartImportJob importJob = new SmartImportJob(extensionFolder.toFile(), Collections.emptySet(), true,
@@ -275,7 +279,7 @@ public class Importer {
 				final IProjectDescription description = ResourcesPlugin.getWorkspace().newProjectDescription(name);
 				description.setLocation(extensionFolder);
 				project.create(description, progress.newChild(3));
-			} catch (ResourceException e) {
+			} catch (CoreException e) {
 				if (e.getStatus().getCode() == IResourceStatus.RESOURCE_EXISTS) {
 					project.open(monitor);
 				} else {
@@ -283,55 +287,37 @@ public class Importer {
 				}
 			}
 		}
-		configureImportedProject(project, version, progress);
+		configureImportedProject(project, progress);
 		return project;
 	}
 
 	/**
 	 * Configures a project after Eclipse Smart Import has created it.
 	 * @param project newly imported project
-	 * @param version platform version used for warning preferences
 	 * @param monitor import progress monitor
 	 * @throws CoreException if project or JDK configuration fails
 	 */
-	protected void configureImportedProject(final IProject project, final double version,
-			final IProgressMonitor monitor) throws CoreException {
+	protected void configureImportedProject(final IProject project, final IProgressMonitor monitor) throws CoreException {
 		project.open(monitor);
 		addHybrisNature(project, monitor);
 		final IJavaProject javaProject = JavaCore.create(project);
 		javaProject.open(monitor);
-		fixProjectCompilerSettings(project, javaProject, version);
+		fixProjectCompilerSettings(project, javaProject);
 		// This is required even when the optional classpath-fixing phase is disabled.
 		ProjectJavaRuntime.apply(javaProject, getJavaRuntime(), monitor);
 		javaProject.save(monitor, DEBUG);
 		FixProjectsUtils.removeBuildersFromProject(monitor, project);
 	}
 
-	protected Double convertPlatformVersion(final String platformVersion, final Double def) {
-		final Matcher m = SystemConfig.platformVersionPattern.matcher(platformVersion);
-		Double ret = def;
-		if (m.find()) {
-			try {
-				ret = Double.valueOf(m.group());
-			} catch (final NumberFormatException e) {
-				Activator.log(MessageFormat.format(
-						"Platform version not in SAP format [dd].[dd] but {0}. Falling back to version {1}", m.group(),
-						platformVersion));
-			}
-		}
-		return ret;
-	}
-
-	private void fixProjectCompilerSettings(final IProject project, final IJavaProject javaProject,
-			final double platformVersion) {
+	private void fixProjectCompilerSettings(final IProject project, final IJavaProject javaProject) {
 		// don't fix project or custom extensions
 		if (FixProjectsUtils.isAPlatformExtension(project) && !FixProjectsUtils.isATemplateExtension(project)) {
-			lowerJavaNotificationLevels(javaProject, platformVersion);
+			lowerJavaNotificationLevels(javaProject);
 
 		}
 	}
 
-	private void lowerJavaNotificationLevels(final IJavaProject javaProject, final double platformVersion) {
+	private void lowerJavaNotificationLevels(final IJavaProject javaProject) {
 		javaProject.setOption(JavaCore.COMPILER_PB_EMPTY_STATEMENT, WARNING_MSG);
 		javaProject.setOption(JavaCore.COMPILER_PB_AUTOBOXING, WARNING_MSG);
 		javaProject.setOption(JavaCore.COMPILER_PB_UNUSED_LOCAL, WARNING_MSG);
@@ -352,9 +338,9 @@ public class Importer {
 	}
 
 	private void fixBuilders(final IProgressMonitor monitor) throws CoreException {
-		monitor.setTaskName("Fixing builders");
+		monitor.setTaskName(Messages.Importer_fixingBuilders);
 		final Set<IProject> hybrisProjects = FixProjectsUtils.getAllOpenHybrisProjects();
-		monitor.beginTask("Fixing builders", hybrisProjects.size());
+		monitor.beginTask(Messages.Importer_fixingBuilders, hybrisProjects.size());
 		int i = 0;
 		for (final IProject project : hybrisProjects) {
 			FixProjectsUtils.removeBuildersFromProject(monitor, project);
@@ -373,8 +359,8 @@ public class Importer {
 			return;
 		}
 
-		monitor.setTaskName("Fixing project classpaths");
-		monitor.beginTask("Fixing project classpaths", ResourcesPlugin.getWorkspace().getRoot().getProjects().length);
+		monitor.setTaskName(Messages.Importer_fixingClasspaths);
+		monitor.beginTask(Messages.Importer_fixingClasspaths, ResourcesPlugin.getWorkspace().getRoot().getProjects().length);
 		monitor.worked(0);
 		int projCnt = 0;
 		for (final IProject project : ResourcesPlugin.getWorkspace().getRoot().getProjects()) {
@@ -397,97 +383,6 @@ public class Importer {
 			projCnt++;
 			monitor.worked(projCnt);
 		}
-	}
-
-	private boolean isSpringProject(final IProject project) {
-		boolean springProject = false;
-		try {
-			springProject = project.isOpen() && project.hasNature(SPRING_NATURE_ID);
-		} catch (final CoreException e) {
-			Activator.log(MessageFormat.format("could not check project {0} if that is spring one", project.getName()));
-		}
-		return springProject;
-	}
-
-	private void fixSpringBeans(final IProgressMonitor monitor) {
-		final IWorkspace workspace = ResourcesPlugin.getWorkspace();
-		final IWorkspaceRoot root = workspace.getRoot();
-		final IProject[] projects = root.getProjects();
-		if (projects == null) {
-			return;
-		}
-
-		monitor.setTaskName("Fixing Spring Beans");
-		monitor.beginTask("Fixing Spring Beans", projects.length);
-		monitor.worked(0);
-		for (final IProject project : projects) {
-			monitor.worked(1);
-
-			if (!FixProjectsUtils.isAHybrisExtension(project) || isSpringProject(project)) {
-				continue;
-			}
-
-			final File location = project.getLocation().toFile();
-
-			final File springBeansFile = new File(location, SPRINGBEANS_FILE);
-			// rewriting the lines between : <configs> & </configs>
-			// It is very crude, but it works since the file should be
-			// formatted nicely.
-			final File springBeansFileNew = new File(location, SPRINGBEANS_FILE + ".new");
-
-			// We don't care about the existing one. Just overwrite it
-			// bluntly
-			try (FileWriter fw = new FileWriter(springBeansFileNew)) {
-				fw.write("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
-				fw.write("<beansProjectDescription>\n");
-				fw.write("\t<version>1</version>\n");
-				fw.write("\t<pluginVersion><![CDATA[3.1.0.201210040510-RELEASE]]></pluginVersion>\n");
-				fw.write("\t<configSuffixes>\n");
-				fw.write("\t\t<configSuffix><![CDATA[xml]]></configSuffix>\n");
-				fw.write("\t</configSuffixes>\n");
-				fw.write("\t<enableImports><![CDATA[true]]></enableImports>\n");
-
-				// Recursively find *-spring.xml files
-				final String[] beansFiles = getAllSpringXmlFiles(project);
-
-				fw.write("\t<configs>\n");
-				for (final String beansFile : beansFiles) {
-					final File beanFile = new File(location, beansFile);
-					if (!beanFile.exists()) {
-						continue;
-					}
-
-					fw.write("\t\t<config>");
-					fw.write(beansFile);
-					fw.write("</config>");
-					fw.write("\n");
-				}
-				fw.write("\t</configs>\n");
-
-				fw.write("\t<configSets>\n");
-				fw.write("\t</configSets>\n");
-				fw.write("</beansProjectDescription>\n");
-
-			} catch (final IOException e) {
-				throw new IllegalStateException(
-						"Error while fixing the compiler settings in " + springBeansFile.toString(), e);
-			}
-
-			if (!springBeansFileNew.renameTo(springBeansFile)) {
-				Activator.log(
-						MessageFormat.format("Could not move file {0} -> {1}", springBeansFileNew, springBeansFile));
-			}
-
-		}
-
-	}
-
-	private String[] getAllSpringXmlFiles(final IProject project) {
-		final String projectName = project.getName();
-		return new String[] { //
-				"resources/" + projectName + "-spring.xml", //
-				"web/webroot/WEB-INF/" + projectName + "-web-spring.xml", //
-		};
 	}
 
 	/**
@@ -533,29 +428,13 @@ public class Importer {
 	 * @throws JavaModelException
 	 */
 	private void fixAddons(final IProgressMonitor monitor, final IJavaProject javaProject) throws JavaModelException {
-
-		final String projectName = javaProject.getProject().getName();
-
-		if ("orderselfserviceaddon".equals(projectName) || "notificationaddon".equals(projectName)
-				|| "customerinterestsaddon".equals(projectName) || "consignmenttrackingaddon".equals(projectName)) {
-
-			final IProject acceleratorstorefrontcommonsProject = ResourcesPlugin.getWorkspace().getRoot()
-					.getProject("acceleratorstorefrontcommons");
-			if (acceleratorstorefrontcommonsProject != null && acceleratorstorefrontcommonsProject.exists()
-					&& !javaProject.isOnClasspath(acceleratorstorefrontcommonsProject)) {
-				FixProjectsUtils.addToClassPath(acceleratorstorefrontcommonsProject, IClasspathEntry.CPE_PROJECT,
-						javaProject, monitor);
-			}
+		final String dependency = ADDON_DEPENDENCIES.get(javaProject.getProject().getName());
+		if (dependency == null) {
+			return;
 		}
-
-		if ("stocknotificationaddon".equals(projectName)) {
-			final IProject notificationfacadesProject = ResourcesPlugin.getWorkspace().getRoot()
-					.getProject("notificationfacades");
-			if (notificationfacadesProject != null && notificationfacadesProject.exists()
-					&& !javaProject.isOnClasspath(notificationfacadesProject)) {
-				FixProjectsUtils.addToClassPath(notificationfacadesProject, IClasspathEntry.CPE_PROJECT, javaProject,
-						monitor);
-			}
+		final IProject dependencyProject = ResourcesPlugin.getWorkspace().getRoot().getProject(dependency);
+		if (dependencyProject.exists() && !javaProject.isOnClasspath(dependencyProject)) {
+			FixProjectsUtils.addToClassPath(dependencyProject, IClasspathEntry.CPE_PROJECT, javaProject, monitor);
 		}
 	}
 
@@ -574,22 +453,8 @@ public class Importer {
 			boolean change = false;
 			for (final IClasspathEntry classpathEntry : classPathEntries) {
 				// fix jar files
-				if (classpathEntry.getEntryKind() == IClasspathEntry.CPE_LIBRARY && (classpathEntry.getPath().toString()
-						.contains("/backoffice/web/webroot/WEB-INF/lib/backoffice-core-")
-						|| classpathEntry.getPath().toString()
-								.contains("/backoffice/web/webroot/WEB-INF/lib/backoffice-widgets-")
-						|| classpathEntry.getPath().toString()
-								.contains("/backoffice/web/webroot/WEB-INF/lib/cockpitframework-")
-						|| classpathEntry.getPath().toString()
-								.contains("/backoffice/web/webroot/WEB-INF/lib/cockpitcore-")
-						|| classpathEntry.getPath().toString()
-								.contains("/backoffice/web/webroot/WEB-INF/lib/cockpittesting-")
-						|| classpathEntry.getPath().toString()
-								.contains("/backoffice/web/webroot/WEB-INF/lib/cockpitwidgets-")
-						|| classpathEntry.getPath().toString().contains("/backoffice/web/webroot/WEB-INF/lib/cockpit-")
-						|| classpathEntry.getPath().toString().contains("/backoffice/web/webroot/WEB-INF/lib/zk")
-						|| classpathEntry.getPath().toString().contains("/backoffice/web/webroot/WEB-INF/lib/zul-")
-						|| classpathEntry.getPath().toString().contains("/backoffice/web/webroot/WEB-INF/lib/zcommon-"))
+				if (classpathEntry.getEntryKind() == IClasspathEntry.CPE_LIBRARY
+						&& isExportedBackofficeJar(classpathEntry.getPath().toString())
 						&& !classpathEntry.isExported()) {
 					change = true;
 					final IClasspathEntry clonedEntry = JavaCore.newLibraryEntry(classpathEntry.getPath(),
@@ -605,6 +470,15 @@ public class Importer {
 						monitor);
 			}
 		}
+	}
+
+	private static boolean isExportedBackofficeJar(final String path) {
+		for (final String prefix : EXPORTED_BACKOFFICE_JAR_PREFIXES) {
+			if (path.contains(BACKOFFICE_LIB + prefix)) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private void removeJarFilesThatDontExist(final IProgressMonitor monitor, final IProject project,
@@ -710,7 +584,6 @@ public class Importer {
 			}
 			if (activeRoleEnvPropertyFile.exists()) {
 				// extract currently enabled role & instance from active-role-env.properties
-				// https://wiki.hybris.com/display/RD/hybris+server+roles)
 				final Properties prop = new Properties();
 				try (InputStream input = new FileInputStream(activeRoleEnvPropertyFile.getLocation().toFile())) {
 					prop.load(input);
@@ -801,14 +674,9 @@ public class Importer {
 	}
 
 	/**
-	 * Some extensions have modules that they don't need and can cause compilation
-	 * errors (e.g. hmc modules)
+	 * Removes known broken IDE settings shipped with platform extensions.
 	 */
 	private void fixModules(final IProgressMonitor monitor, final ExtensionHolder extension) {
-		if ("eventtrackingwsaddon".equals(extension.getName())) {
-			extension.setHmcModule(false);
-			FixProjectsUtils.updateExtensionModules(extension, monitor);
-		}
 		// remove broken wst settings file
 		if (BROKEN_WST_SETTINGS_FILE_EXT.equals(extension.getName())) {
 			final java.nio.file.Path brokenConfig = java.nio.file.Path.of(extension.getPath(), BROKEN_WST_SETTINGS_FILE);

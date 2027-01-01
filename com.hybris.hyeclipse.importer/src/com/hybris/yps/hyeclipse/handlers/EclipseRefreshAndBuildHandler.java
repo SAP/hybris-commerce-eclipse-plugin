@@ -15,118 +15,60 @@
  ******************************************************************************/
 package com.hybris.yps.hyeclipse.handlers;
 
-import java.lang.reflect.InvocationTargetException;
-import java.util.Arrays;
-import java.util.List;
-
 import org.eclipse.core.commands.AbstractHandler;
 import org.eclipse.core.commands.ExecutionEvent;
-import org.eclipse.core.resources.IBuildConfiguration;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IResource;
+import org.eclipse.core.resources.IWorkspace;
 import org.eclipse.core.resources.IncrementalProjectBuilder;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IProgressMonitor;
-import org.eclipse.core.runtime.IStatus;
-import org.eclipse.core.runtime.Platform;
-import org.eclipse.core.runtime.Status;
-import org.eclipse.core.runtime.jobs.Job;
-import org.eclipse.core.runtime.preferences.ConfigurationScope;
-import org.eclipse.core.runtime.preferences.IEclipsePreferences;
-import org.eclipse.core.runtime.preferences.IPreferencesService;
-import org.eclipse.core.runtime.preferences.IScopeContext;
-import org.eclipse.core.runtime.preferences.InstanceScope;
-import org.osgi.service.prefs.BackingStoreException;
+import org.eclipse.core.runtime.SubMonitor;
+import org.eclipse.osgi.util.NLS;
 
-import com.hybris.yps.hyeclipse.Activator;
+import com.hybris.yps.hyeclipse.wizards.Messages;
 
-public class EclipseRefreshAndBuildHandler extends AbstractHandler{
+/**
+ * Refreshes all open projects, then cleans and fully rebuilds the workspace.
+ */
+public class EclipseRefreshAndBuildHandler extends AbstractHandler {
 
 	@Override
-	public Object execute(ExecutionEvent event) {
-	   
-	    Job job = new Job(" Platform Refresh and Build"){
-	        @Override
-	        protected IStatus run(IProgressMonitor monitor){
-	            
-	        	try
-	        	{
-	        		refreshAndFullBuild(monitor);
-	        		monitor.done();
-		            return Status.OK_STATUS;
-	        	}
-	        	catch (Exception e)
-	        	{
-	        		throw new IllegalStateException("Failed to synchronize with the platform, see workspace logs for details", e);
-	        	}
-	        	
-	        }
-	    };
-	    job.setUser(true);
-	    job.schedule();
-	    return null;
-	}
-	
-	private void refreshAndFullBuild(IProgressMonitor monitor) throws InvocationTargetException {
-		
-		List<IProject> projects = Arrays.asList(ResourcesPlugin.getWorkspace().getRoot().getProjects());
-		boolean isAutoBuildEnabled = isAutoBuildEnabled();	
-		 try
-	     {
-			 if (isAutoBuildEnabled)
-			 {
-				 enableAutoBuild(false);
-			 }
-			
-			// refresh all projects one by one  
-			for (IProject project : projects)
-			{
-				if (project.isOpen())
-				{
-					project.refreshLocal(IResource.DEPTH_INFINITE, null);
-				}
+	public Object execute(final ExecutionEvent event) {
+		new AbstractBuildJob(Messages.BuildJob_refreshWorkspace) {
+			@Override
+			protected void build(final IProgressMonitor monitor) throws CoreException {
+				refreshAndFullBuild(monitor);
 			}
-			// do a full build
-	        ResourcesPlugin.getWorkspace().build(IncrementalProjectBuilder.CLEAN_BUILD, monitor);
-	        IBuildConfiguration[] platformBuildConfig = { ResourcesPlugin.getWorkspace().newBuildConfig("platform","platform-build")};
-	        // build the platform first since other projects depend on it
-	        ResourcesPlugin.getWorkspace().build(platformBuildConfig, IncrementalProjectBuilder.FULL_BUILD, true, monitor);
-	        ResourcesPlugin.getWorkspace().build(IncrementalProjectBuilder.FULL_BUILD, monitor);
-	      }
-	      catch (CoreException e)
-	      {
-	    	Activator.logError("Failed to synchronize with the platform", e);
-	        throw new InvocationTargetException(e);
-	      }
-		 if (isAutoBuildEnabled)
-		 {
-			 enableAutoBuild(true);
-		 }
+		}.schedule();
+		return null;
 	}
-	
-	protected boolean isAutoBuildEnabled()
-	{
-		IPreferencesService service = Platform.getPreferencesService();
-		String qualifier = ResourcesPlugin.getPlugin().getBundle().getSymbolicName();
-		String key = "description.autobuilding";
-		IScopeContext[] contexts = { InstanceScope.INSTANCE, ConfigurationScope.INSTANCE };
-		return service.getBoolean(qualifier, key, false, contexts);
-	}
-	
-	protected void enableAutoBuild(boolean enable)
-	{
-		String qualifier = ResourcesPlugin.getPlugin().getBundle().getSymbolicName();
-		IEclipsePreferences node = InstanceScope.INSTANCE.getNode(qualifier);
-		node.putBoolean("description.autobuilding", enable);
-		try
-		{
-			node.flush();
+
+	/**
+	 * Refreshes all open projects and runs a clean followed by a full workspace
+	 * build. The workspace build order already builds the platform project before
+	 * the extensions that depend on it.
+	 *
+	 * @param monitor progress monitor
+	 * @throws CoreException if refreshing or building fails
+	 */
+	private static void refreshAndFullBuild(final IProgressMonitor monitor) throws CoreException {
+		final IWorkspace workspace = ResourcesPlugin.getWorkspace();
+		final IProject[] projects = workspace.getRoot().getProjects();
+		final SubMonitor progress = SubMonitor.convert(monitor, 100);
+		final SubMonitor refresh = progress.split(20).setWorkRemaining(projects.length);
+		for (final IProject project : projects) {
+			if (project.isOpen()) {
+				refresh.subTask(NLS.bind(Messages.BuildJob_refreshing, project.getName()));
+				project.refreshLocal(IResource.DEPTH_INFINITE, refresh.split(1));
+			} else {
+				refresh.worked(1);
+			}
 		}
-		catch (BackingStoreException e)
-		{
-			Activator.logError("Failed to enable auto build", e);
-			throw new IllegalStateException(e);
-		}
+		progress.subTask(Messages.BuildJob_cleaning);
+		workspace.build(IncrementalProjectBuilder.CLEAN_BUILD, progress.split(20));
+		progress.subTask(Messages.BuildJob_building);
+		workspace.build(IncrementalProjectBuilder.FULL_BUILD, progress.split(60));
 	}
 }

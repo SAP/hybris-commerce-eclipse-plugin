@@ -27,19 +27,7 @@ import java.util.List;
 import java.util.ListIterator;
 import java.util.Set;
 
-import javax.xml.XMLConstants;
-import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
-import javax.xml.parsers.ParserConfigurationException;
-import javax.xml.transform.Transformer;
-import javax.xml.transform.TransformerException;
-import javax.xml.transform.TransformerFactory;
-import javax.xml.transform.TransformerFactoryConfigurationError;
-import javax.xml.transform.dom.DOMSource;
-import javax.xml.transform.stream.StreamResult;
-
 import org.eclipse.core.resources.ICommand;
-import org.eclipse.core.resources.IFolder;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IProjectDescription;
 import org.eclipse.core.resources.IResource;
@@ -51,15 +39,8 @@ import org.eclipse.jdt.core.IClasspathEntry;
 import org.eclipse.jdt.core.IJavaProject;
 import org.eclipse.jdt.core.JavaCore;
 import org.eclipse.jdt.core.JavaModelException;
-import org.w3c.dom.Attr;
-import org.w3c.dom.Comment;
-import org.w3c.dom.Document;
-import org.w3c.dom.NamedNodeMap;
-import org.w3c.dom.Node;
-import org.xml.sax.SAXException;
 
 import com.hybris.hyeclipse.commons.Constants;
-import com.hybris.hyeclipse.commons.HybrisUtil;
 import com.hybris.yps.hyeclipse.Activator;
 import com.hybris.yps.hyeclipse.ExtensionHolder;
 
@@ -270,7 +251,6 @@ public class FixProjectsUtils {
 		addSourceDirectoriesIfExistingForDir(monitor, project, javaProject, "/gensrc");
 		addSourceDirectoriesIfExistingForDir(monitor, project, javaProject, "/testsrc");
 		addSourceDirectoriesIfExistingForDir(monitor, project, javaProject, "/web/src");
-		addSourceDirectoriesIfExistingForDir(monitor, project, javaProject, "/hmc/src");
 		addSourceDirectoriesIfExistingForDir(monitor, project, javaProject, "/web/testsrc");
 		addSourceDirectoriesIfExistingForDir(monitor, project, javaProject, "/acceleratoraddon/web/src");
 	}
@@ -378,125 +358,6 @@ public class FixProjectsUtils {
 				break;
 			}
 		}	
-	}
-
-	public static void updateExtensionModules(final ExtensionHolder extension, IProgressMonitor monitor)
-			throws TransformerFactoryConfigurationError {
-		monitor.beginTask("Removing module info", 10);
-		String extensionPath = extension.getPath();
-		
-		if (HybrisUtil.isHybrisModuleRoot(new File(extensionPath))) {
-			try {
-				IProject project = ResourcesPlugin.getWorkspace().getRoot().getProject(extension.getName());
-				DocumentBuilderFactory docFactory = DocumentBuilderFactory.newInstance();
-				docFactory.setValidating(true);
-				docFactory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
-				docFactory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-				DocumentBuilder docBuilder = docFactory.newDocumentBuilder();
-				docBuilder.setErrorHandler(new org.xml.sax.helpers.DefaultHandler());
-				
-				File extInfo = new File(extensionPath, Constants.EXTENSION_INFO_XML);
-				Document doc = docBuilder.parse(extInfo);
-				boolean updateProject = false;
-				if (!extension.isCoreModule()) {
-					String moduleName = "coremodule";
-					removeAndAddComment(doc, moduleName);
-					
-					//Remove 'src' directory
-					removeSourceFolder(monitor, project, "src", "src");
-					//Remove 'gensrc' directory
-					removeSourceFolder(monitor, project, "gensrc", "gensrc");
-					//Remove 'testsrc' directory
-					removeSourceFolder(monitor, project, "testsrc", "testsrc");
-					
-					//Remove *-items.xml, *-spring.xml
-					project.getFile("resources/" + extension.getName() + "-spring.xml").delete(true, false, monitor);
-					project.getFile("resources/" + extension.getName() + "-items.xml").delete(true, false, monitor);
-					
-					updateProject = true;
-				}
-				if (!extension.isWebModule()) {
-					String moduleName = "webmodule";
-					removeAndAddComment(doc, moduleName);
-					
-					//Remove 'web' directory
-					removeSourceFolder(monitor, project, "web", "web/src");
-					removeSourceFolder(monitor, project, "web", "web/testsrc");
-
-					updateProject = true;
-				}
-				if (!extension.isHmcModule()) {
-					String moduleName = "hmcmodule";
-					removeAndAddComment(doc, moduleName);
-					
-					//Remove 'hmc' directory
-					removeSourceFolder(monitor, project, "hmc", "hmc/src");
-					
-					updateProject = true;
-				}
-				if (updateProject) {
-					// write the content into xml file
-					TransformerFactory transformerFactory = TransformerFactory.newInstance();
-					transformerFactory.setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true);
-					transformerFactory.setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "");
-					transformerFactory.setAttribute(XMLConstants.ACCESS_EXTERNAL_STYLESHEET, "");
-					Transformer transformer = transformerFactory.newTransformer();
-					DOMSource source = new DOMSource(doc);
-					StreamResult result = new StreamResult(new File(extensionPath, Constants.EXTENSION_INFO_XML));
-					transformer.transform(source, result);
-					monitor.worked(5);
-					
-					//Refresh local project
-					project.refreshLocal(IResource.DEPTH_INFINITE, monitor);
-				}
-			}
-			catch (ParserConfigurationException| TransformerException | IOException |SAXException| CoreException pce) {
-				Activator.logError("InvocationTargetException", pce);
-			}
-			
-		}
-		monitor.worked(5);
-		monitor.done();
-	}
-	
-	private static void removeSourceFolder(IProgressMonitor monitor, IProject project, String folderName, String classpathEntry)
-			throws CoreException {
-		IFolder webFolder = project.getFolder(folderName);
-		if(webFolder != null){
-			webFolder.delete(true, false, monitor);
-		}
-		//Project is missing required source folder: 'web/src'
-		IJavaProject javaProject = JavaCore.create(project);
-		if (javaProject.isOnClasspath(project.getFolder(classpathEntry)))
-		{
-			FixProjectsUtils.removeFromClassPath(project.getFolder(classpathEntry), javaProject, monitor);
-		}
-	}
-
-	private static void removeAndAddComment(Document doc, String moduleName) {
-		Node extensionNode;
-		Node moduleNode;
-		moduleNode = doc.getElementsByTagName(moduleName).item(0);
-		if (moduleNode != null) {
-			extensionNode = moduleNode.getParentNode();
-			NamedNodeMap attrs = moduleNode.getAttributes();
-			StringBuilder sb = new StringBuilder("<");
-			sb.append(moduleName);
-			for (int i = 0 ; i<attrs.getLength() ; i++) {
-		        Attr attribute = (Attr)attrs.item(i);     
-		        sb.append(" " + attribute.getName() + "=\"" + attribute.getValue() + "\"");
-		    }
-			sb.append("/>");
-			
-			appendXmlFragment(extensionNode, sb.toString());
-			extensionNode.removeChild(moduleNode);
-		}
-	}
-	
-	private static void appendXmlFragment(Node parent, String fragment){
-		Document doc = parent.getOwnerDocument();
-		Comment comment = doc.createComment(fragment);
-		parent.appendChild(comment);
 	}
 
 	public static void setOutputDirectory(IProgressMonitor monitor, IProject project, IJavaProject javaProject) {

@@ -1,0 +1,13 @@
+# Normalize line endings in the repository and keep LF in working copies,
+# regardless of core.autocrlf, so shell scripts such as mvnw stay executable.
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+*.jar binary
+*.zip binary
+*.gif binary
+*.png binary
+*.ico binary
+*.jpg binary
+*.xz binary

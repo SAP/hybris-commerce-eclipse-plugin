@@ -45,8 +45,9 @@ jobs:
         include:
         - language: actions
           build-mode: none
+        # Manual build: the Tycho/p2 dependencies cannot be resolved without Maven.
         - language: java-kotlin
-          build-mode: none
+          build-mode: manual
     steps:
     - name: Checkout repository
       uses: actions/checkout@v7
@@ -56,6 +57,18 @@ jobs:
       with:
         languages: ${{ matrix.language }}
         build-mode: ${{ matrix.build-mode }}
+
+    - name: Setup Java JDK
+      if: matrix.build-mode == 'manual'
+      uses: actions/setup-java@v6
+      with:
+        distribution: sapmachine
+        java-version: "21"
+        cache: maven
+
+    - name: Build
+      if: matrix.build-mode == 'manual'
+      run: ./mvnw --batch-mode -DskipTests package
 
     - name: Perform CodeQL Analysis
       uses: github/codeql-action/analyze@v4

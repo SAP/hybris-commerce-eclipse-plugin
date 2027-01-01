@@ -1,23 +1,58 @@
 name: Build
-on: [pull_request]
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
-    permissions:
-      contents: read
-      pull-requests: write
     runs-on: ubuntu-latest
-
     steps:
     - uses: actions/checkout@v7
 
-    - name: "Setup Java JDK"
-      uses: "actions/setup-java@v6"
+    - name: Setup Java JDK
+      uses: actions/setup-java@v6
       with:
-        distribution: "sapmachine"
+        distribution: sapmachine
         java-version: "21"
         cache: maven
-    - name: MVN build
-      run: ./mvnw --batch-mode --update-snapshots package
-      env:
-        GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    # `verify` is required: Tycho runs the OSGi tests in the integration-test phase,
+    # so `package` would skip them. SWT needs a display on Linux.
+    - name: Build and run OSGi tests
+      run: xvfb-run -a ./mvnw --batch-mode verify
+
+    - name: Upload test reports
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: test-reports
+        path: '**/target/surefire-reports/'
+        if-no-files-found: ignore
+
+    - name: Upload coverage report
+      uses: actions/upload-artifact@v4
+      with:
+        name: coverage
+        path: com.hybris.hyeclipse.coverage/target/site/jacoco-aggregate/
+
+    - name: Upload update site
+      uses: actions/upload-artifact@v4
+      with:
+        name: update-site
+        path: com.hybris.hyeclipse.site/target/*.zip
+
+  reuse:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+    - name: REUSE compliance
+      uses: fsfe/reuse-action@v5

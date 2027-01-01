@@ -17,7 +17,17 @@ package com.hybris.yps.hyeclipse.jobs;
 
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.List;
+import java.util.concurrent.CompletionService;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorCompletionService;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IWorkspace;
@@ -27,8 +37,10 @@ import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.IStatus;
 import org.eclipse.core.runtime.MultiStatus;
+import org.eclipse.core.runtime.NullProgressMonitor;
 import org.eclipse.core.runtime.OperationCanceledException;
 import org.eclipse.core.runtime.Status;
+import org.eclipse.core.runtime.SubMonitor;
 import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.jdt.launching.IVMInstall;
 import org.eclipse.swt.widgets.Display;
@@ -36,6 +48,7 @@ import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.services.ISourceProviderService;
 
 import com.hybris.hyeclipse.commons.config.SystemConfig;
+import com.hybris.hyeclipse.commons.typesystem.TypeSystemIndex;
 import com.hybris.yps.hyeclipse.Activator;
 import com.hybris.yps.hyeclipse.CommandState;
 import com.hybris.yps.hyeclipse.preferences.AntJavaRuntime;
@@ -49,6 +62,9 @@ import com.hybris.yps.hyeclipse.wizards.Messages;
 
 /** Imports a Commerce platform and runs follow-up work only after success. */
 public class ImportJob extends Job {
+
+	private static final long POLL_INTERVAL_MILLIS = 100;
+	private static final long SHUTDOWN_TIMEOUT_SECONDS = 15;
 
 	private final ImportJobData data;
 	private final File sourceArchive;
@@ -88,17 +104,30 @@ public class ImportJob extends Job {
 	}
 
 	private IStatus runImport(final IProgressMonitor monitor) {
+		final SubMonitor progress = SubMonitor.convert(monitor, Messages.ImportPlatformWizard_import_job_title, 100);
 		final boolean autoBuild = ResourcesPlugin.getWorkspace().getDescription().isAutoBuilding();
 		boolean interrupted = false;
 		IStatus result = Status.OK_STATUS;
+		// Index and store the type system once, after the import and its builds have finished.
+		final TypeSystemIndex typeSystemIndex = com.hybris.hyeclipse.commons.Activator.getDefault().getTypeSystemIndex();
+		typeSystemIndex.beginBatch();
 		try {
 			setAutoBuild(false);
 			checkCanceled(monitor);
+			progress.subTask(Messages.ImportPlatformWizard_preparing);
 			javaRuntime = AntJavaRuntime.getVMInstall();
 			javaHome = AntJavaRuntime.getJavaHome(javaRuntime).getCanonicalFile();
 			ProjectJavaRuntime.compilerCompliance(javaRuntime);
+			progress.worked(5);
 			// Do not remove existing projects if dependency preparation fails.
-			final Collection<String> log = updateDependencies(monitor);
+			final SubMonitor dependencyProgress = progress.split(30);
+			final Collection<String> log;
+			try {
+				log = updateDependencies(dependencyProgress);
+			} finally {
+				dependencyProgress.done();
+			}
+			progress.subTask(Messages.ImportPlatformWizard_validating);
 			if (!javaHome.equals(AntJavaRuntime.getJavaHome(javaRuntime).getCanonicalFile())) {
 				throw new IOException("The selected JDK installation changed during Ant execution; retry the import");
 			}
@@ -108,14 +137,29 @@ public class ImportJob extends Job {
 				throw new IOException("Ant output belongs to a different platform");
 			}
 			this.systemConfig = systemConfig.withExtensionMetadata();
+			progress.worked(5);
 			checkCanceled(monitor);
 			if (data.removeExistingProjects()) {
-				removeExistingProjects(monitor);
+				final SubMonitor deletionProgress = progress.split(10);
+				try {
+					removeExistingProjects(deletionProgress);
+				} finally {
+					deletionProgress.done();
+				}
+			} else {
+				progress.worked(10);
 			}
-			importProjects(monitor);
+			final SubMonitor importProgress = progress.split(45);
+			try {
+				importProjects(importProgress);
+			} finally {
+				importProgress.done();
+			}
 			checkCanceled(monitor);
 			// Persist before restoring auto-build: builders must see the imported configuration.
+			progress.subTask(Messages.ImportPlatformWizard_saving);
 			saveSystemConfig();
+			progress.worked(5);
 		} catch (OperationCanceledException e) {
 			result = Status.CANCEL_STATUS;
 		} catch (InterruptedException e) {
@@ -134,8 +178,10 @@ public class ImportJob extends Job {
 				result = new MultiStatus(Activator.PLUGIN_ID, IStatus.ERROR, new IStatus[] { result },
 						Messages.ImportPlatformWizard_autobuild_error + autoBuild, e);
 			}
-			monitor.done();
-			if (interrupted || cleanupInterrupted) {
+			final boolean waitInterrupted = autoBuild && awaitAutoBuild(monitor);
+			typeSystemIndex.endBatch();
+			progress.done();
+			if (interrupted || cleanupInterrupted || waitInterrupted) {
 				Thread.currentThread().interrupt();
 			}
 		}
@@ -200,16 +246,138 @@ public class ImportJob extends Job {
 		});
 	}
 
-	private void removeExistingProjects(final IProgressMonitor monitor) throws CoreException {
+	/**
+	 * Deletes existing Hybris extension projects from the workspace in parallel.
+	 *
+	 * @param monitor progress and cancellation monitor
+	 * @throws CoreException if one or more project deletions fail
+	 * @throws InterruptedException if interrupted while waiting for deletion tasks
+	 */
+	protected void removeExistingProjects(final IProgressMonitor monitor) throws CoreException, InterruptedException {
+		monitor.subTask(Messages.ImportWizard_removing_extension);
 		final IProject[] projects = ResourcesPlugin.getWorkspace().getRoot().getProjects();
-		monitor.beginTask(Messages.ImportWizard_removing_extension, projects.length);
+		final List<IProject> projectsToDelete = new ArrayList<>();
 		for (final IProject project : projects) {
 			checkCanceled(monitor);
 			if (FixProjectsUtils.isAHybrisExtension(project)) {
-				project.delete(false, true, monitor);
+				projectsToDelete.add(project);
+			}
+		}
+		monitor.beginTask(Messages.ImportWizard_removing_extension, projectsToDelete.size());
+		if (projectsToDelete.isEmpty()) {
+			return;
+		}
+		final ExecutorService executor = createDeleteExecutor(projectsToDelete.size());
+		try {
+			final CompletionService<Void> completionService = new ExecutorCompletionService<>(executor);
+			// Forward cancellation without sharing the non-thread-safe monitor across worker threads.
+			final IProgressMonitor deleteMonitor = new NullProgressMonitor() {
+				@Override
+				public boolean isCanceled() {
+					return monitor.isCanceled();
+				}
+			};
+			for (final IProject project : projectsToDelete) {
+				completionService.submit(() -> {
+					checkCanceled(monitor);
+					project.delete(false, true, deleteMonitor);
+					return null;
+				});
+			}
+			awaitProjectDeletions(completionService, projectsToDelete.size(), monitor);
+		} finally {
+			shutdownExecutor(executor);
+		}
+	}
+
+	private ExecutorService createDeleteExecutor(final int projectCount) {
+		final int threadCount = Math.min(projectCount, Math.max(1, Runtime.getRuntime().availableProcessors()));
+		final AtomicInteger threadNumber = new AtomicInteger(1);
+		return Executors.newFixedThreadPool(threadCount, task -> {
+			final Thread thread = new Thread(task, "hyeclipse-delete-project-" + threadNumber.getAndIncrement()); //$NON-NLS-1$
+			thread.setDaemon(true);
+			return thread;
+		});
+	}
+
+	private void awaitProjectDeletions(final CompletionService<Void> completionService, final int totalTasks,
+			final IProgressMonitor monitor) throws CoreException, InterruptedException {
+		final List<IStatus> errors = new ArrayList<>();
+		CoreException singleCoreException = null;
+		int completed = 0;
+		while (completed < totalTasks) {
+			checkCanceled(monitor);
+			final Future<Void> future = completionService.poll(POLL_INTERVAL_MILLIS, TimeUnit.MILLISECONDS);
+			if (future == null) {
+				continue;
+			}
+			completed++;
+			try {
+				future.get();
+			} catch (ExecutionException e) {
+				final Throwable cause = e.getCause();
+				if (cause instanceof OperationCanceledException) {
+					throw (OperationCanceledException) cause;
+				}
+				if (cause instanceof Error) {
+					throw (Error) cause;
+				}
+				if (cause instanceof CoreException) {
+					final CoreException coreException = (CoreException) cause;
+					if (singleCoreException == null && errors.isEmpty()) {
+						singleCoreException = coreException;
+					} else {
+						singleCoreException = null;
+					}
+					errors.add(coreException.getStatus());
+				} else {
+					singleCoreException = null;
+					errors.add(new Status(IStatus.ERROR, Activator.PLUGIN_ID, Messages.error_on_import, cause));
+				}
 			}
 			monitor.worked(1);
 		}
+		if (singleCoreException != null) {
+			throw singleCoreException;
+		}
+		if (!errors.isEmpty()) {
+			throw new CoreException(new MultiStatus(Activator.PLUGIN_ID, IStatus.ERROR,
+					errors.toArray(new IStatus[0]), Messages.error_on_import, null));
+		}
+	}
+
+	private void shutdownExecutor(final ExecutorService executor) {
+		executor.shutdownNow();
+		boolean interruptedDuringShutdown = false;
+		try {
+			if (!executor.awaitTermination(SHUTDOWN_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
+				Activator.log("Timed out waiting for project deletion tasks to terminate."); //$NON-NLS-1$
+			}
+		} catch (InterruptedException e) {
+			interruptedDuringShutdown = true;
+		}
+		if (interruptedDuringShutdown) {
+			Thread.currentThread().interrupt();
+		}
+	}
+
+	/** @return {@code true} if the wait was interrupted */
+	private static boolean awaitAutoBuild(final IProgressMonitor monitor) {
+		// Forward only cancellation so the wait does not replace the import's task name.
+		final IProgressMonitor waitMonitor = new NullProgressMonitor() {
+			@Override
+			public boolean isCanceled() {
+				return monitor.isCanceled();
+			}
+		};
+		try {
+			Job.getJobManager().join(ResourcesPlugin.FAMILY_AUTO_BUILD, waitMonitor);
+		} catch (InterruptedException e) {
+			return true;
+		} catch (OperationCanceledException e) {
+			// Canceled import: index what exists without waiting for the build.
+		}
+		return false;
 	}
 
 	private void setAutoBuild(final boolean enabled) throws CoreException {

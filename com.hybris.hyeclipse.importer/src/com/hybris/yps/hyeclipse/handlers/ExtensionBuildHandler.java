@@ -15,54 +15,56 @@
  ******************************************************************************/
 package com.hybris.yps.hyeclipse.handlers;
 
+import java.lang.reflect.InvocationTargetException;
+
 import org.eclipse.core.commands.AbstractHandler;
 import org.eclipse.core.commands.ExecutionEvent;
-import org.eclipse.core.commands.ExecutionException;
 import org.eclipse.core.resources.IProject;
-import org.eclipse.core.runtime.IAdaptable;
+import org.eclipse.core.runtime.Adapters;
 import org.eclipse.core.runtime.IProgressMonitor;
-import org.eclipse.core.runtime.IStatus;
-import org.eclipse.core.runtime.Status;
-import org.eclipse.core.runtime.jobs.Job;
 import org.eclipse.jface.viewers.ISelection;
 import org.eclipse.jface.viewers.IStructuredSelection;
+import org.eclipse.osgi.util.NLS;
 import org.eclipse.ui.handlers.HandlerUtil;
 
-import com.hybris.yps.hyeclipse.Activator;
 import com.hybris.yps.hyeclipse.utils.BuildUtils;
 import com.hybris.yps.hyeclipse.utils.FixProjectsUtils;
+import com.hybris.yps.hyeclipse.wizards.Messages;
 
 /**
- * Handler for building the single project
+ * Handler for building the selected extension project.
  */
 public class ExtensionBuildHandler extends AbstractHandler {
-	protected static final String CFG_NAME = "yplatform_build";
-	private IProject project;
+	protected static final String CFG_NAME = "yplatform_build"; //$NON-NLS-1$
 
 	@Override
-	public Object execute(ExecutionEvent event) throws ExecutionException {
-		project = getSelectedExtension(HandlerUtil.getCurrentSelection(event));
-		Job job = new Job("Build") {
+	public Object execute(final ExecutionEvent event) {
+		final IProject project = getSelectedExtension(HandlerUtil.getCurrentSelection(event));
+		if (project == null || !FixProjectsUtils.isAHybrisExtension(project)) {
+			return null;
+		}
+		final String configName = getConfigName();
+		new AbstractBuildJob(NLS.bind(getJobNamePattern(), project.getName())) {
 			@Override
-			protected IStatus run(IProgressMonitor monitor) {
-				try {
-					if (FixProjectsUtils.isAHybrisExtension(project)) {
-						BuildUtils.refreshAndBuild(monitor, CFG_NAME, project);
-						monitor.done();
-						return Status.OK_STATUS;
-					} else {
-						return Status.CANCEL_STATUS;
-					}
-				} catch (Exception e) {
-					Activator.logError("Failed to build project", e);
-					throw new IllegalStateException("Failed to build project, see workspace logs for details", e);
-				}
-
+			protected void build(final IProgressMonitor monitor) throws InvocationTargetException {
+				BuildUtils.refreshAndBuild(monitor, configName, project);
 			}
-		};
-		job.setUser(true);
-		job.schedule();
+		}.schedule();
 		return null;
+	}
+
+	/**
+	 * @return name prefix of the Ant launch configuration to run
+	 */
+	protected String getConfigName() {
+		return CFG_NAME;
+	}
+
+	/**
+	 * @return user-visible job name pattern; {@code {0}} is the project name
+	 */
+	protected String getJobNamePattern() {
+		return Messages.BuildJob_buildExtension;
 	}
 
 	/**
@@ -70,19 +72,12 @@ public class ExtensionBuildHandler extends AbstractHandler {
 	 * 
 	 * @param selection
 	 *            current selection
-	 * @return selected project
+	 * @return selected project or {@code null}
 	 */
-	private IProject getSelectedExtension(ISelection selection) {
-		if (!(selection instanceof IStructuredSelection))
+	private IProject getSelectedExtension(final ISelection selection) {
+		if (!(selection instanceof IStructuredSelection)) {
 			return null;
-		IStructuredSelection structuredSelection = (IStructuredSelection) selection;
-		Object element = structuredSelection.getFirstElement();
-		if (element instanceof IProject iProject)
-			return iProject;
-		if (!(element instanceof IAdaptable))
-			return null;
-		IAdaptable adaptable = (IAdaptable) element;
-		Object adapter = adaptable.getAdapter(IProject.class);
-		return (IProject) adapter;
+		}
+		return Adapters.adapt(((IStructuredSelection) selection).getFirstElement(), IProject.class);
 	}
 }

@@ -25,7 +25,6 @@ import org.eclipse.core.runtime.IProgressMonitor;
 import org.eclipse.core.runtime.IStatus;
 import org.eclipse.core.runtime.Status;
 import org.eclipse.core.runtime.jobs.Job;
-import org.eclipse.core.runtime.preferences.InstanceScope;
 import org.eclipse.jdt.launching.IVMInstall;
 import org.eclipse.jdt.launching.JavaRuntime;
 import org.eclipse.jface.dialogs.MessageDialog;
@@ -34,8 +33,8 @@ import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.plugin.AbstractUIPlugin;
 import org.osgi.framework.BundleContext;
 import org.osgi.service.prefs.BackingStoreException;
-import org.osgi.service.prefs.Preferences;
 
+import com.hybris.hyeclipse.commons.PlatformPreferences;
 import com.hybris.yps.hyeclipse.jobs.UpdateWorkspaceJdkJob;
 import com.hybris.yps.hyeclipse.preferences.AntJavaRuntime;
 import com.hybris.yps.hyeclipse.preferences.JdkPreferenceChangeListener;
@@ -170,9 +169,7 @@ public class Activator extends AbstractUIPlugin {
 		com.hybris.hyeclipse.commons.Activator.setPlatformHome(new File(platformHome));
 		
 		try {
-			Preferences preferences = InstanceScope.INSTANCE.getNode("com.hybris.hyeclipse.preferences");
-			preferences.put("platform_home", platformHome);
-			preferences.flush();
+			PlatformPreferences.setPlatformHome(platformHome);
 		}
 		catch (BackingStoreException e) {
 			logError("Failed to persist platform_home", e);

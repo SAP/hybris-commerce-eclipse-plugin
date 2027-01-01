@@ -32,6 +32,8 @@ import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import com.hybris.hyeclipse.commons.Activator;
+
 /** Workspace-local, versioned model snapshots; save failures never replace the last good index. */
 public final class TypeSystemRepository {
 	private static final String SCHEMA_VERSION = "1";
@@ -42,6 +44,7 @@ public final class TypeSystemRepository {
 	/** @param stateLocation owning plugin's workspace state directory */
 	public TypeSystemRepository(final File stateLocation) {
 		directory = stateLocation.toPath().resolve("type-system");
+		log("Type system repository location: " + directory);
 	}
 
 	/**
@@ -61,8 +64,10 @@ public final class TypeSystemRepository {
 		final String key = platformHome.getCanonicalPath();
 		final Path file = fileFor(key);
 		if (!Files.exists(file)) {
+			log("No type-system snapshot found at " + file);
 			return Optional.empty();
 		}
+		log("Loading type-system snapshot from " + file);
 		final Properties xml = new Properties();
 		try (final InputStream input = Files.newInputStream(file)) {
 			xml.loadFromXML(input);
@@ -126,17 +131,19 @@ public final class TypeSystemRepository {
 			}
 		}
 		Files.createDirectories(directory);
+		final Path target = fileFor(key);
 		final Path temporary = Files.createTempFile(directory, "types-", ".tmp");
 		try {
 			try (final OutputStream output = Files.newOutputStream(temporary)) {
 				xml.storeToXML(output, "Commerce generated model types", StandardCharsets.UTF_8);
 			}
 			try {
-				Files.move(temporary, fileFor(key), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+				Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
 			} catch (AtomicMoveNotSupportedException e) {
-				Files.move(temporary, fileFor(key), StandardCopyOption.REPLACE_EXISTING);
+				Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING);
 			}
 			publish(platformHome, key, snapshot);
+			log("Saved type-system snapshot to " + target);
 		} finally {
 			Files.deleteIfExists(temporary);
 		}
@@ -165,5 +172,12 @@ public final class TypeSystemRepository {
 			throw new IllegalArgumentException("Invalid snapshot entry count");
 		}
 		return value;
+	}
+
+	private static void log(final String message) {
+		final Activator plugin = Activator.getDefault();
+		if (plugin != null) {
+			plugin.log(message, null);
+		}
 	}
 }

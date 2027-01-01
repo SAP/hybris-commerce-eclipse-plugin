@@ -47,12 +47,6 @@ public class SystemConfig {
 	public static final String PROPERTY_ACTIVE_ROLE = "ACTIVE_ROLE";
 	public static final String PROPERTY_ACTIVE_ROLE_INSTANCE = "ACTIVE_ROLE_INSTANCE";
 	public static final String PROPERTY_EXTENSION_FILE = "HYBRIS_EXTENSIONS_XML";
-	public static final Double PLATFORM_V_6_3 = 6.3d;
-	public static final Double PLATFORM_V_18_11 = 18.11d;
-	public static final Double PLATFORM_V_22_11 = 22.11d;
-	public static final double JVM8_VERSION = 5.6d;
-	public static final double JVM11_VERSION = 1811d;
-	public static final Pattern platformVersionPattern = Pattern.compile("[0-9]*\\.[0-9]*");
 
 
 	private static final Pattern PROP_LINE_PATTERN = Pattern.compile("^\\s*\\[echo\\]\\s+([^:]+):\\s*(.*)$");

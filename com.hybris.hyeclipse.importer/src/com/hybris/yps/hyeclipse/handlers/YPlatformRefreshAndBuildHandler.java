@@ -15,43 +15,47 @@
  ******************************************************************************/
 package com.hybris.yps.hyeclipse.handlers;
 
+import java.lang.reflect.InvocationTargetException;
+
 import org.eclipse.core.commands.AbstractHandler;
 import org.eclipse.core.commands.ExecutionEvent;
 import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.IProgressMonitor;
-import org.eclipse.core.runtime.IStatus;
-import org.eclipse.core.runtime.Status;
-import org.eclipse.core.runtime.jobs.Job;
 
 import com.hybris.hyeclipse.commons.Constants;
-import com.hybris.yps.hyeclipse.Activator;
 import com.hybris.yps.hyeclipse.utils.BuildUtils;
+import com.hybris.yps.hyeclipse.wizards.Messages;
 
+/**
+ * Runs the platform Ant build ({@code ant all}) and refreshes the workspace.
+ */
 public class YPlatformRefreshAndBuildHandler extends AbstractHandler {
-	private static final String CFG_NAME = "yplatform_build";
 
 	@Override
-	public Object execute(ExecutionEvent event) {
-
-		Job job = new Job(" Refresh and Build") {
+	public Object execute(final ExecutionEvent event) {
+		final IProject platform = ResourcesPlugin.getWorkspace().getRoot().getProject(Constants.PLATFROM);
+		final String configName = getConfigName();
+		new AbstractBuildJob(getJobName()) {
 			@Override
-			protected IStatus run(IProgressMonitor monitor) {
-				IProject platform = ResourcesPlugin.getWorkspace().getRoot().getProject(Constants.PLATFROM);
-				try {
-					BuildUtils.refreshAndBuild(monitor, CFG_NAME, platform);
-					monitor.done();
-					return Status.OK_STATUS;
-				} catch (Exception e) {
-					Activator.logError("Failed to refresh and build", e);
-					throw new IllegalStateException("Failed to refresh and build the platform, see the workspace logs for more details", e);
-				}
-
+			protected void build(final IProgressMonitor monitor) throws InvocationTargetException {
+				BuildUtils.refreshAndBuild(monitor, configName, platform);
 			}
-		};
-		job.setUser(true);
-		job.schedule();
+		}.schedule();
 		return null;
 	}
 
+	/**
+	 * @return name of the Ant launch configuration to run
+	 */
+	protected String getConfigName() {
+		return "yplatform_build"; //$NON-NLS-1$
+	}
+
+	/**
+	 * @return user-visible job name
+	 */
+	protected String getJobName() {
+		return Messages.BuildJob_buildPlatform;
+	}
 }

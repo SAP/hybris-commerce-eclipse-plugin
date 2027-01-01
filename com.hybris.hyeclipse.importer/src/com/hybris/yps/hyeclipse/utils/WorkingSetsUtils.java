@@ -26,7 +26,6 @@ import java.util.Map.Entry;
 import java.util.Set;
 
 import javax.xml.parsers.DocumentBuilder;
-import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.parsers.ParserConfigurationException;
 import javax.xml.xpath.XPath;
 import javax.xml.xpath.XPathConstants;
@@ -37,6 +36,7 @@ import org.eclipse.core.resources.IProject;
 import org.eclipse.core.resources.IWorkspaceRoot;
 import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.IProgressMonitor;
+import org.eclipse.core.runtime.OperationCanceledException;
 import org.eclipse.ui.IWorkbench;
 import org.eclipse.ui.IWorkingSet;
 import org.eclipse.ui.IWorkingSetManager;
@@ -50,37 +50,37 @@ import org.xml.sax.SAXException;
 import org.xml.sax.SAXParseException;
 
 import com.hybris.hyeclipse.commons.Constants;
+import com.hybris.hyeclipse.commons.utils.XmlScannerUtils;
 import com.hybris.yps.hyeclipse.Activator;
+import com.hybris.yps.hyeclipse.wizards.Messages;
 
 public class WorkingSetsUtils {
 	public static boolean organizeWorkingSetsFromLocalExtensions(IProgressMonitor monitor) {
 		boolean commentsFound = false;
 		try {
-			monitor.beginTask("Creating Working Sets", 10);
+			monitor.beginTask(Messages.WorkingSetsUtils_creating, 10);
 			// Parse localextensions.xml
 			String configDirectory = FixProjectsUtils.getConfigDirectory();
 			File localExtensionsFile = new File(configDirectory, "localextensions.xml");
 			HashMap<String, List<String>> workingSetMap = new HashMap<String, List<String>>();
 
 			try {
-				DocumentBuilderFactory docFactory = DocumentBuilderFactory.newInstance();
-				docFactory.setValidating(true);
-				// prevent external entities
-				docFactory.setFeature("http://xml.org/sax/features/external-general-entities", false);
-				docFactory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true);
-
-				DocumentBuilder docBuilder = docFactory.newDocumentBuilder();
+				// localextensions.xml is not validated: it has no DOCTYPE, and DOCTYPEs are disallowed
+				DocumentBuilder docBuilder = XmlScannerUtils.newDocumentBuilder();
 				docBuilder.setErrorHandler(new ErrorHandler() {
 					@Override
 					public void fatalError(SAXParseException exception) throws SAXException {
+						throw exception;
 					}
 
 					@Override
 					public void error(SAXParseException exception) throws SAXException {
+						throw exception;
 					}
 
 					@Override
-					public void warning(SAXParseException exception) throws SAXException {
+					public void warning(SAXParseException exception) {
+						// ignore warnings
 					}
 				});
 				Document localExtDocument = docBuilder.parse(localExtensionsFile);
@@ -163,6 +163,7 @@ public class WorkingSetsUtils {
 			}
 
 			monitor.worked(2);
+			checkCanceled(monitor);
 			// Create Working Set per comment
 			IWorkbench workbench = PlatformUI.getWorkbench();
 			IWorkingSetManager manager = workbench.getWorkingSetManager();
@@ -208,9 +209,10 @@ public class WorkingSetsUtils {
 		Map<String, Set<IProject>> extToProjectMap = new HashMap<String, Set<IProject>>();
 
 		IProject[] allProjects = ResourcesPlugin.getWorkspace().getRoot().getProjects();
-		monitor.beginTask("Creating Working Sets", allProjects.length);
+		monitor.beginTask(Messages.WorkingSetsUtils_creating, allProjects.length);
 		int projectsProcessed = 0;
 		for (IProject project : allProjects) {
+			checkCanceled(monitor);
 			// projects to ignore
 			if (project.getName().equals("RemoteSystemsTempFiles") || project.getName().equals(Constants.PLATFROM) || project.getName().equals("config"))
 			{ 
@@ -242,5 +244,10 @@ public class WorkingSetsUtils {
 			}
 		}
 	}
-		
+
+	private static void checkCanceled(final IProgressMonitor monitor) {
+		if (monitor.isCanceled()) {
+			throw new OperationCanceledException();
+		}
+	}
 }

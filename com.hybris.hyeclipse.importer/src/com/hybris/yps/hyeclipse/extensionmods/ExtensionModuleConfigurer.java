@@ -29,6 +29,7 @@ import org.eclipse.swt.widgets.Shell;
 import com.hybris.yps.hyeclipse.Activator;
 import com.hybris.yps.hyeclipse.ExtensionHolder;
 import com.hybris.yps.hyeclipse.utils.FixProjectsUtils;
+import com.hybris.yps.hyeclipse.wizards.Messages;
 
 public class ExtensionModuleConfigurer {
 
@@ -48,7 +49,7 @@ public class ExtensionModuleConfigurer {
 			@Override
 			public void run(IProgressMonitor monitor) throws InvocationTargetException, InterruptedException {
 				try {
-					monitor.beginTask("Loading module info", 10); 
+					monitor.beginTask(Messages.ExtensionModuleConfigurer_loading, 10); 
 
 					if (com.hybris.hyeclipse.commons.Activator.resetPlatformBootstrapBundle() != null) {
 						monitor.worked(1);
@@ -67,6 +68,7 @@ public class ExtensionModuleConfigurer {
 		};
 
 		try {
+			// not cancellable: reading the extension info is a single call that cannot check the monitor
 			new ProgressMonitorDialog(shell).run(true, false, op);
 		} catch (InvocationTargetException e) {
 			Activator.logError("InvocationTargetException", e);
@@ -97,6 +99,7 @@ public class ExtensionModuleConfigurer {
 			}
 		};
 		try {
+			// not cancellable: stopping half way would leave the extension partially trimmed
 			new ProgressMonitorDialog(this.shell).run(true, false, op);
 		} catch (InvocationTargetException e) {
 			Activator.logError("InvocationTargetException", e);

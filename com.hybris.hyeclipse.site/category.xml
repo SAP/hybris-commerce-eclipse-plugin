@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <site>
+   <!-- Dependencies (LSP4E, TM4E, Apache Commons) resolve from the Eclipse release the plugin targets. -->
+   <repository-reference location="https://download.eclipse.org/releases/2026-09" enabled="true"/>
    <feature url="features/com.hybris.hyeclipse.feature_0.0.0.jar" id="com.hybris.hyeclipse.feature" version="0.0.0">
       <category name="com.hybris.hyeclipse"/>
    </feature>

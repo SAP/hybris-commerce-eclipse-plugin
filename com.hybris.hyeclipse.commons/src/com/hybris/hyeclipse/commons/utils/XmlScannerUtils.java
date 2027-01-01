@@ -1,6 +1,5 @@
 package com.hybris.hyeclipse.commons.utils;
 
-import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.HashSet;
 import java.util.Set;
@@ -42,7 +41,8 @@ public class XmlScannerUtils {
 			throws ParserConfigurationException, SAXException, IOException, XPathExpressionException {
 		DocumentBuilder db = newDocumentBuilder();
 
-		Document document = db.parse(new FileInputStream(localExtensionPath.toFile()));
+		// parse(File) opens and closes the stream itself
+		Document document = db.parse(localExtensionPath.toFile());
 
 		XPathFactory xpf = XPathFactory.newInstance();
 		XPath xpath = xpf.newXPath();

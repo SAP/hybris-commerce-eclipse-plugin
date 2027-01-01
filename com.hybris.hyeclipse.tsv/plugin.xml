@@ -6,24 +6,27 @@
          point="org.eclipse.ui.commands">
       <category
             id="com.hybris.hyeclipse.tsv.hybris.category"
-            name="Hybris Project Nature commands">
+            name="%nature_category">
       </category>
       <command
             categoryId="com.hybris.hyeclipse.tsv.hybris.category"
             defaultHandler="com.hybris.hyeclipse.tsv.builder.AddRemoveHybrisNatureHandler"
             id="com.hybris.hyeclipse.tsv.addRemoveHybrisNature"
-            name="Add/RemoveHybris Project Nature">
+            name="%nature_toggle">
       </command>
+      <command id="com.hybris.hyeclipse.tsv.run" name="%tsv_run"
+         defaultHandler="com.hybris.hyeclipse.tsv.handlers.TSVHandler"/>
+      <command id="com.hybris.hyeclipse.tsv.extended.run" name="%tsv_extended_run"
+         defaultHandler="com.hybris.hyeclipse.tsv.handlers.TSVExtendedHandler"/>
    </extension>
-   
-   
+
    <extension
          point="org.eclipse.ui.menus">
       <menuContribution
             locationURI="popup:org.eclipse.ui.projectConfigure?after=additions">
          <command
                commandId="com.hybris.hyeclipse.tsv.addRemoveHybrisNature"
-               label="Disable SAP Nature"
+               label="%nature_disable"
                style="push">
             <visibleWhen
                   checkEnabled="false">
@@ -46,7 +49,7 @@
          </command>
          <command
                commandId="com.hybris.hyeclipse.tsv.addRemoveHybrisNature"
-               label="Enable SAP Nature"
+               label="%nature_enable"
                style="push">
             <visibleWhen
                   checkEnabled="false">
@@ -70,15 +73,19 @@
             </visibleWhen>
          </command>
       </menuContribution>
+      <menuContribution locationURI="menu:com.hybris.yps.hyeclipse.menu?after=additions">
+         <menu id="com.hybris.hyeclipse.tsv.menu" label="%tsv_menu">
+            <command commandId="com.hybris.hyeclipse.tsv.run" label="%tsv_run" style="push"/>
+            <command commandId="com.hybris.hyeclipse.tsv.extended.run" label="%tsv_extended_run" style="push"/>
+         </menu>
+      </menuContribution>
    </extension>
-   
-   
-   
-   
-   
+
+   <!-- The builder, nature and marker ids are relative to the bundle symbolic name and are
+        persisted in .project files and workspace markers: keep them stable. -->
    <extension
          id="builder"
-         name="TSV Validation Project Builder"
+         name="%tsv_builder"
          point="org.eclipse.core.resources.builders">
       <builder
             hasNature="true">
@@ -89,7 +96,7 @@
    </extension>
    <extension
          id="hybris"
-         name="Hybris Project Nature"
+         name="%tsv_nature"
          point="org.eclipse.core.resources.natures">
       <runtime>
          <run
@@ -102,7 +109,7 @@
    </extension>
    <extension
          id="tsvproblem"
-         name="TSV Validation Problem"
+         name="%tsv_problem"
          point="org.eclipse.core.resources.markers">
       <super
             type="org.eclipse.core.resources.problemmarker">
@@ -110,6 +117,21 @@
       <persistent
             value="true">
       </persistent>
+   </extension>
+
+   <extension point="org.eclipse.ui.editors">
+      <editor id="com.hybris.hyeclipse.tsv.editors.TSVEditor" name="%tsv_results"
+         class="com.hybris.hyeclipse.tsv.editors.TSVEditor" extensions="tsvreport" default="false"/>
+   </extension>
+
+   <extension
+         point="org.eclipse.ui.preferencePages">
+      <page
+            class="com.hybris.hyeclipse.tsv.preferences.TSVPreferencePage"
+            id="com.hybris.hyeclipse.tsv.preferences.TSVPreferencePage"
+            category="com.hybris.yps.hyeclipse.preferences.HyEclipsePreferencePage"
+            name="%tsv_preferences">
+      </page>
    </extension>
 
 </plugin>

@@ -18,6 +18,12 @@ package com.hybris.hyeclipse.platform.internal;
 import org.eclipse.ui.plugin.AbstractUIPlugin;
 import org.osgi.framework.BundleContext;
 
+import com.hybris.hyeclipse.platform.Platform;
+
+/**
+ * Activator of the platform bundle; starts and stops tracking of the workspace
+ * platform project.
+ */
 public class Plugin extends AbstractUIPlugin {
 	
 	private static Plugin plugin;
@@ -34,12 +40,13 @@ public class Plugin extends AbstractUIPlugin {
 	@Override
 	public void start(final BundleContext context) throws Exception {
 		super.start(context);
-		
 		Plugin.plugin = this;
+		Platform.holder.startTracking();
 	}
 	
 	@Override
 	public void stop(final BundleContext context) throws Exception {
+		Platform.holder.stopTracking();
 		Plugin.plugin = null;
 		super.stop(context);
 	}

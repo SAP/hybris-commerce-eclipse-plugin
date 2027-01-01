@@ -22,7 +22,6 @@ Features
 * Create working sets from localextensions.xml
 * Disable unnecessary extension modules
 * Build individual extensions
-* [Commerce Bean & Enums Generation Wizard](docs/beangen/beangen.md)
 * Type System Validation
 
 Requirements

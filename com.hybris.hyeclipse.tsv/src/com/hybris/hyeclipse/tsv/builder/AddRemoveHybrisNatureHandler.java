@@ -32,12 +32,12 @@ import org.eclipse.jface.viewers.ISelection;
 import org.eclipse.jface.viewers.IStructuredSelection;
 import org.eclipse.ui.handlers.HandlerUtil;
 
-import com.hybris.hyeclipse.tsv.Plugin;
+import com.hybris.hyeclipse.tsv.Activator;
+import com.hybris.hyeclipse.tsv.Messages;
 
 public class AddRemoveHybrisNatureHandler extends AbstractHandler {
 
 	public Object execute(ExecutionEvent event) throws ExecutionException {
-		// TODO Auto-generated method stub
 		ISelection selection = HandlerUtil.getCurrentSelection(event);
 		//
 		if (selection instanceof IStructuredSelection structuredSelection) {
@@ -67,7 +67,7 @@ public class AddRemoveHybrisNatureHandler extends AbstractHandler {
 	 *            to have sample nature added or removed
 	 */
 	private void toggleNature(final IProject project) {
-		new Job("Adding SAP Nature") {
+		new Job(Messages.AddRemoveHybrisNatureHandler_job) {
 			
 			@Override
 			protected IStatus run(IProgressMonitor monitor) {
@@ -96,7 +96,7 @@ public class AddRemoveHybrisNatureHandler extends AbstractHandler {
 					return Status.OK_STATUS;
 				}
 				catch (CoreException e) {
-					return new Status(IStatus.ERROR, Plugin.PLUGIN_ID, "Failed to add SAP nature", e);
+					return new Status(IStatus.ERROR, Activator.PLUGIN_ID, Messages.AddRemoveHybrisNatureHandler_error, e);
 				}
 			}
 		}.schedule();

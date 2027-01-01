@@ -61,7 +61,6 @@ public final class SystemConfigXmlSerializer {
 			xml.setProperty(prefix + "flags", extension.getFlags());
 			xml.setProperty(prefix + "deprecated", Boolean.toString(extension.isDeprecated()));
 			put(xml, prefix + "packageRoot", extension.getPackageRoot());
-			xml.setProperty(prefix + "hmcModule", Boolean.toString(extension.isHmcModule()));
 			xml.setProperty(prefix + "backofficeModule", Boolean.toString(extension.isBackofficeModule()));
 			putList(xml, prefix + "dependencies.", extension.getDependencies());
 			putList(xml, prefix + "requiredBy.", extension.getRequiredBy());
@@ -93,7 +92,6 @@ public final class SystemConfigXmlSerializer {
 						required(xml, prefix + "flags"), Boolean.parseBoolean(required(xml, prefix + "deprecated")),
 						getList(xml, prefix + "dependencies."), getList(xml, prefix + "requiredBy."),
 						xml.getProperty(prefix + "packageRoot"),
-						Boolean.parseBoolean(required(xml, prefix + "hmcModule")),
 						Boolean.parseBoolean(required(xml, prefix + "backofficeModule"))));
 			}
 			final SystemConfig config = SystemConfig.fromState(getMap(xml, STATE_PREFIX),

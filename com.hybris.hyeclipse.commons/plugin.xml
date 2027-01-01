@@ -4,4 +4,16 @@
    <extension point="org.eclipse.ui.startup">
       <startup class="com.hybris.hyeclipse.commons.typesystem.TypeSystemStartup"/>
    </extension>
+
+   <extension point="org.eclipse.ui.commands">
+      <command id="com.hybris.hyeclipse.commons.reindexTypeSystem" name="%reindex_type_system"
+            defaultHandler="com.hybris.hyeclipse.commons.handlers.ReindexTypeSystemHandler"/>
+   </extension>
+
+   <extension point="org.eclipse.ui.menus">
+      <menuContribution locationURI="menu:com.hybris.yps.hyeclipse.menu?after=additions">
+         <command commandId="com.hybris.hyeclipse.commons.reindexTypeSystem" label="%reindex_type_system"
+               tooltip="%reindex_type_system_tooltip" style="push"/>
+      </menuContribution>
+   </extension>
 </plugin>

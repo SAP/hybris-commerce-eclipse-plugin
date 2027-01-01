@@ -18,15 +18,8 @@ package com.hybris.yps.hyeclipse.wizards;
 import java.io.File;
 import java.lang.reflect.InvocationTargetException;
 
-import org.eclipse.core.resources.ResourcesPlugin;
 import org.eclipse.core.runtime.CoreException;
 import org.eclipse.core.runtime.IProgressMonitor;
-import org.eclipse.core.runtime.Platform;
-import org.eclipse.core.runtime.preferences.ConfigurationScope;
-import org.eclipse.core.runtime.preferences.IEclipsePreferences;
-import org.eclipse.core.runtime.preferences.IPreferencesService;
-import org.eclipse.core.runtime.preferences.IScopeContext;
-import org.eclipse.core.runtime.preferences.InstanceScope;
 import org.eclipse.jface.dialogs.MessageDialog;
 import org.eclipse.jface.dialogs.ProgressMonitorDialog;
 import org.eclipse.jface.operation.IRunnableWithProgress;
@@ -34,10 +27,10 @@ import org.eclipse.jface.viewers.IStructuredSelection;
 import org.eclipse.jface.wizard.Wizard;
 import org.eclipse.ui.IImportWizard;
 import org.eclipse.ui.IWorkbench;
-import org.osgi.service.prefs.BackingStoreException;
-import org.osgi.service.prefs.Preferences;
 
+import com.hybris.hyeclipse.commons.PlatformPreferences;
 import com.hybris.yps.hyeclipse.Activator;
+import com.hybris.yps.hyeclipse.utils.BuildUtils;
 import com.hybris.yps.hyeclipse.utils.Importer;
 
 public class SynchronizePlatformWizard extends Wizard implements IImportWizard {
@@ -78,16 +71,13 @@ public class SynchronizePlatformWizard extends Wizard implements IImportWizard {
 	 * Workhorse to do the actual import of the projects into this workspace.
 	 */
 	private void synchronizePlatform() {
-		boolean autobuildEnabled = isAutoBuildEnabled();
-		enableAutoBuild(false);
 		final boolean fixClasspath = page1.isFixClasspath();
 		final boolean removeHybrisBuilder = page1.isRemoveHybrisGenerator();
 		final boolean createWorkingSets = page1.isCreateWorkingSets();
 		final boolean useMultiThread = page1.isUseMultiThread();
 		final boolean skipJarScanning = page1.isSkipJarScanning();
 
-		Preferences preferences = InstanceScope.INSTANCE.getNode("com.hybris.hyeclipse.preferences"); //$NON-NLS-1$
-		final String platformDir = preferences.get("platform_home", null); //$NON-NLS-1$
+		final String platformDir = PlatformPreferences.getPlatformHome();
 
 		if (platformDir == null) {
 			throw new IllegalStateException(Messages.SynchronizePlatformWizard_missingPlatformDirectoryError);
@@ -96,51 +86,34 @@ public class SynchronizePlatformWizard extends Wizard implements IImportWizard {
 		IRunnableWithProgress importer = monitor -> 
 				synchronizePlatform(monitor, new File(platformDir), fixClasspath, removeHybrisBuilder,
 						createWorkingSets, useMultiThread, skipJarScanning);
+		final boolean autoBuilding = BuildUtils.isAutoBuilding();
 		try {
-			new ProgressMonitorDialog(getContainer().getShell()).run(true, false, importer);
-		} catch (InvocationTargetException | InterruptedException e)
-		{
+			if (autoBuilding) {
+				BuildUtils.setAutoBuilding(false);
+			}
+			new ProgressMonitorDialog(getContainer().getShell()).run(true, true, importer);
+		} catch (InterruptedException e) {
+			// cancelled by the user; ModalContext reports cancellation as InterruptedException
+		} catch (InvocationTargetException | CoreException e) {
+			final Throwable cause = e instanceof InvocationTargetException && e.getCause() != null ? e.getCause() : e;
 			Activator.logError(Messages.SynchronizePlatformWizard_synchronizeError, e);
 			MessageDialog.openError(this.page1.getControl().getShell(),
-					Messages.SynchronizePlatformWizard_synchronizeError, e.getMessage()); // $NON-NLS-1$
-			if (e instanceof InterruptedException) {
-				Thread.currentThread().interrupt();
+					Messages.SynchronizePlatformWizard_synchronizeError, cause.getMessage());
+		} finally {
+			if (autoBuilding) {
+				BuildUtils.restoreAutoBuilding();
 			}
-		}
-		enableAutoBuild(autobuildEnabled);
-	}
-
-	protected boolean isAutoBuildEnabled() {
-		IPreferencesService service = Platform.getPreferencesService();
-		String qualifier = ResourcesPlugin.getPlugin().getBundle().getSymbolicName();
-		String key = Messages.SynchronizePlatformWizard_5;
-		IScopeContext[] contexts = { InstanceScope.INSTANCE, ConfigurationScope.INSTANCE };
-		return service.getBoolean(qualifier, key, false, contexts);
-	}
-
-	protected void enableAutoBuild(boolean enable) {
-		String qualifier = ResourcesPlugin.getPlugin().getBundle().getSymbolicName();
-		IEclipsePreferences node = InstanceScope.INSTANCE.getNode(qualifier);
-		node.putBoolean(Messages.SynchronizePlatformWizard_6, enable);
-		try {
-			node.flush();
-		} catch (BackingStoreException e) {
-			throw new IllegalStateException(e);
 		}
 	}
 
 	protected void synchronizePlatform(IProgressMonitor monitor, File platformDir,
 			boolean fixClasspath, boolean removeHybrisGenerator, boolean createWorkingSets, boolean useMultiThread,
-			boolean skipJarScanning) throws InvocationTargetException {
+			boolean skipJarScanning) throws InvocationTargetException, InterruptedException {
 		try {
 			new Importer().resetProjectsFromLocalExtensions(platformDir, monitor, fixClasspath, removeHybrisGenerator,
 					createWorkingSets, useMultiThread, skipJarScanning);
 		} catch (CoreException e) {
-			Activator.logError("could not synchronize platform", e);
 			throw new InvocationTargetException(e);
-		} catch (InterruptedException e) {
-			Activator.logError("could not synchronize platform", e);
-			Thread.currentThread().interrupt();
 		}
 	}
 }

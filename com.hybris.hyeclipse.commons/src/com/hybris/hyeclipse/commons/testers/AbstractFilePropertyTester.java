@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Set;
 
 import org.eclipse.core.expressions.PropertyTester;
-import org.eclipse.core.internal.resources.File;
+import org.eclipse.core.resources.IFile;
 import org.eclipse.jface.text.TextSelection;
 
 import com.hybris.hyeclipse.commons.utils.EclipseFileUtils;
@@ -49,7 +49,7 @@ public abstract class AbstractFilePropertyTester extends PropertyTester {
 	 * @param fileExtensions set of extensions to compare
 	 * @return true if selected file(s) matches at least one extensions, false otherwise.
 	 */
-	@SuppressWarnings({"unchecked", "restriction"})
+	@SuppressWarnings("unchecked")
 	protected boolean testSelectedFilesByExtensions(final Object receiver, final Set<String> fileExtensions) {
 		boolean isValid = false;
 		
@@ -57,16 +57,17 @@ public abstract class AbstractFilePropertyTester extends PropertyTester {
 			final Set<Object> activeEditorSet = (Set<Object>) receiver;
 
 			if (activeEditorSet.size() == 1 && activeEditorSet.iterator().next() instanceof TextSelection) {
-				isValid = fileExtensions.contains(EclipseFileUtils.getActiveEditorFile().getFileExtension());
+				final IFile file = EclipseFileUtils.getActiveEditorFile();
+				isValid = file != null && fileExtensions.contains(file.getFileExtension());
 			}
 		} else if (receiver instanceof List) {
 			final List<Object> fileList = (List<Object>) receiver;
 			
 			if( !fileList.isEmpty() ) {
 				isValid = fileList.stream()
-								.filter(file -> file instanceof File)
-								.map(File.class::cast)
-								.map(File::getFileExtension)
+								.filter(file -> file instanceof IFile)
+								.map(IFile.class::cast)
+								.map(IFile::getFileExtension)
 								.allMatch(fileExtensions::contains);
 			}
 			

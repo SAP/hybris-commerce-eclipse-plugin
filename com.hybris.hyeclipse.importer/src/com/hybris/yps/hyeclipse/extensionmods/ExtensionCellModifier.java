@@ -18,10 +18,10 @@ package com.hybris.yps.hyeclipse.extensionmods;
 import org.eclipse.jface.viewers.ICellModifier;
 import org.eclipse.swt.SWT;
 import org.eclipse.swt.widgets.MessageBox;
-import org.eclipse.swt.widgets.Shell;
 import org.eclipse.swt.widgets.TableItem;
 
 import com.hybris.yps.hyeclipse.ExtensionHolder;
+import com.hybris.yps.hyeclipse.wizards.Messages;
 
 /**
  * This class implements an ICellModifier
@@ -49,9 +49,6 @@ public class ExtensionCellModifier implements ICellModifier {
 		if (property.equalsIgnoreCase("webModule") && !(extension.isWebModule())) {
 			return false;
 		}
-		if (property.equalsIgnoreCase("hmcModule") && !(extension.isHmcModule())) {
-			return false;
-		}
 		return true;
 	}
 
@@ -67,13 +64,10 @@ public class ExtensionCellModifier implements ICellModifier {
 				result = extension.getName();
 				break;
 			case 1 : // CORE_COLUMN 
-				result = new Boolean(extension.isCoreModule());
+				result = Boolean.valueOf(extension.isCoreModule());
 				break;
 			case 2 : // WEB_COLUMN 
-				result = new Boolean(extension.isWebModule());					
-				break;
-			case 3 : // HMC_COLUMN 
-				result = new Boolean(extension.isHmcModule());
+				result = Boolean.valueOf(extension.isWebModule());					
 				break;
 			default :
 				result = "";
@@ -84,9 +78,9 @@ public class ExtensionCellModifier implements ICellModifier {
 	@Override
 	public void modify(Object element, String property, Object value) {
 		
-		MessageBox dialog = new MessageBox(new Shell(), SWT.ICON_WARNING | SWT.OK| SWT.CANCEL);
-		dialog.setText("Proceed with caution");
-		dialog.setMessage("Disabling this module is not reversible, disabling will also clean  all assets (directories/files) for this module.");
+		MessageBox dialog = new MessageBox(moduleTableViewer.getControl().getShell(), SWT.ICON_WARNING | SWT.OK | SWT.CANCEL);
+		dialog.setText(Messages.ExtensionCellModifier_title);
+		dialog.setMessage(Messages.ExtensionCellModifier_message);
 		
 		int returnCode = dialog.open();
 		//Proceed only if OK
@@ -106,9 +100,6 @@ public class ExtensionCellModifier implements ICellModifier {
 					break;
 				case 2 : // WEB_COLUMN 
 					extension.setWebModule(((Boolean) value).booleanValue());
-					break;
-				case 3 : // HMC_COLUMN
-					extension.setHmcModule(((Boolean) value).booleanValue());
 					break;
 				default :
 			}

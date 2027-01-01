@@ -15,36 +15,50 @@
  ******************************************************************************/
 package com.hybris.hyeclipse.junit;
 
+import java.lang.reflect.InvocationTargetException;
+
 import org.junit.runner.Request;
+import org.junit.runner.RunWith;
 import org.junit.runner.Runner;
-import org.junit.runners.model.InitializationError;
 
+/**
+ * Request that runs a test class with the SAP Commerce test framework.
+ * <p>
+ * Classes that declare (or inherit) {@link RunWith} keep their runner, for example
+ * Commerce integration tests extending {@code ServicelayerTest} or Mockito tests.
+ * Other classes run with {@value #COMMERCE_RUNNER}, loaded from the test classpath
+ * supplied by {@link HybrisJUnitClasspathProvider}, so the plugin itself does not ship
+ * any Commerce binaries.
+ */
+public class HybrisJUnitRequest extends Request {
 
-public class HybrisJUnitRequest extends Request{
+	/** Runner of the Commerce test framework, provided by the platform's coreserver. */
+	public static final String COMMERCE_RUNNER = "de.hybris.platform.testframework.HybrisJUnit4ClassRunner";
 
-	private Class<?> clazz;
+	private final Class<?> clazz;
 
-	public HybrisJUnitRequest(final Class<?> clazz)
-	{
+	/**
+	 * @param clazz test class to run
+	 */
+	public HybrisJUnitRequest(final Class<?> clazz) {
 		super();
 		this.clazz = clazz;
 	}
 
 	@Override
-	public Runner getRunner()
-	{
-		Runner runner = null;
-		try
-		{
-			runner = new DynamicClasspathHybrisJUnit4ClassRunner(clazz);
+	public Runner getRunner() {
+		if (clazz.isAnnotationPresent(RunWith.class)) {
+			return Request.aClass(clazz).getRunner();
 		}
-		catch (InitializationError initializationError)
-		{
-			initializationError.printStackTrace();
-			throw new RuntimeException(initializationError);
+		try {
+			final Class<?> runnerClass = Class.forName(COMMERCE_RUNNER, true, clazz.getClassLoader());
+			return (Runner) runnerClass.getConstructor(Class.class).newInstance(clazz);
+		} catch (final InvocationTargetException e) {
+			throw new IllegalStateException("Could not initialize " + COMMERCE_RUNNER + " for " + clazz.getName(),
+					e.getCause());
+		} catch (final ReflectiveOperationException e) {
+			throw new IllegalStateException(COMMERCE_RUNNER + " is not on the test classpath of " + clazz.getName(), e);
 		}
-
-		return runner;
 	}
 
 }

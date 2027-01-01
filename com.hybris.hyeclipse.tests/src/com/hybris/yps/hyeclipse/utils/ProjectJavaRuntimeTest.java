@@ -118,10 +118,9 @@ public class ProjectJavaRuntimeTest {
 	public void compilerWarningAdjustmentMustNotChangeWorkspaceCompilerCompliance() throws Exception {
 		final IJavaProject project = project();
 		final Map<String, String> before = JavaCore.getOptions();
-		final Method adjust = Importer.class.getDeclaredMethod("lowerJavaNotificationLevels", IJavaProject.class,
-				double.class);
+		final Method adjust = Importer.class.getDeclaredMethod("lowerJavaNotificationLevels", IJavaProject.class);
 		adjust.setAccessible(true);
-		adjust.invoke(new Importer(), project, 2211d);
+		adjust.invoke(new Importer(), project);
 		Assert.assertEquals("Import must not globally force Java 8", before, JavaCore.getOptions());
 	}
 
@@ -129,7 +128,7 @@ public class ProjectJavaRuntimeTest {
 	public void newlyImportedProjectsUseTheCapturedJdkWithoutOptionalClasspathRepair() throws Exception {
 		final IJavaProject javaProject = project();
 		// Exercise the actual post-Smart-Import configuration seam, without invoking the optional repair phase.
-		new Importer(null, selected).configureImportedProject(javaProject.getProject(), 2211d, monitor);
+		new Importer(null, selected).configureImportedProject(javaProject.getProject(), monitor);
 		Assert.assertEquals(selected, JavaRuntime.getVMInstall(javaProject));
 		Assert.assertEquals(JavaCore.VERSION_21, javaProject.getOption(JavaCore.COMPILER_COMPLIANCE, true));
 	}

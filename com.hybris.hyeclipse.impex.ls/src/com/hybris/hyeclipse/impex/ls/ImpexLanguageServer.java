@@ -23,6 +23,9 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BiFunction;
 import java.util.function.BooleanSupplier;
+import java.util.function.Supplier;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 import org.eclipse.lsp4j.CompletionItem;
 import org.eclipse.lsp4j.CompletionList;
@@ -46,6 +49,7 @@ import org.eclipse.lsp4j.InitializeParams;
 import org.eclipse.lsp4j.InitializeResult;
 import org.eclipse.lsp4j.Location;
 import org.eclipse.lsp4j.LocationLink;
+import org.eclipse.lsp4j.MarkupKind;
 import org.eclipse.lsp4j.PositionEncodingKind;
 import org.eclipse.lsp4j.PublishDiagnosticsParams;
 import org.eclipse.lsp4j.ServerCapabilities;
@@ -61,6 +65,7 @@ import org.eclipse.lsp4j.services.TextDocumentService;
 import org.eclipse.lsp4j.services.WorkspaceService;
 
 import com.hybris.hyeclipse.impex.ls.format.ImpexFormatter;
+import com.hybris.hyeclipse.impex.ls.types.HoverDocumentation;
 import com.hybris.hyeclipse.impex.ls.types.ImpexDocumentAnalysis;
 import com.hybris.hyeclipse.impex.ls.types.ImpexLanguageFeatures;
 import com.hybris.hyeclipse.impex.ls.types.ImpexLanguageFeatures.SourceTarget;
@@ -71,10 +76,13 @@ import com.hybris.hyeclipse.impex.ls.types.TypeSystemProvider;
 public final class ImpexLanguageServer
 		implements LanguageServer, TextDocumentService, WorkspaceService, LanguageClientAware, AutoCloseable {
 
+	private static final Logger LOGGER = Logger.getLogger(ImpexLanguageServer.class.getName());
 	private static final int MAX_PENDING_REQUESTS = 8;
 	private final Map<String, DocumentSnapshot> documents = new ConcurrentHashMap<>();
 	private final Set<CompletableFuture<?>> pending = ConcurrentHashMap.newKeySet();
+	/** Queried for each metadata request so the editor sees index updates without reopening the file. */
 	private final TypeSystemProvider types;
+	private final Supplier<HoverDocumentation> documentation;
 	private final ThreadPoolExecutor executor = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
 			new ArrayBlockingQueue<>(MAX_PENDING_REQUESTS), runnable -> {
 				final Thread thread = new Thread(runnable, "ImpEx language analysis"); //$NON-NLS-1$
@@ -86,6 +94,7 @@ public final class ImpexLanguageServer
 	private final Set<String> dirtyDiagnostics = new LinkedHashSet<>();
 	private boolean diagnosticsRunning;
 	private volatile boolean hierarchicalSymbols;
+	private volatile boolean markdownHover;
 	private final ThreadPoolExecutor diagnosticExecutor = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
 			new ArrayBlockingQueue<>(1), runnable -> {
 				final Thread thread = new Thread(runnable, "ImpEx diagnostics"); //$NON-NLS-1$
@@ -96,11 +105,23 @@ public final class ImpexLanguageServer
 	/** Creates syntax-only services for hosts without a type-system adapter. */
 	public ImpexLanguageServer() {
 		this(uri -> TypeCatalog.empty());
+		LOGGER.warning("No TypeSystemProvider configured; TypeCatalog is empty."); //$NON-NLS-1$
 	}
 
 	/** @param types document-scoped metadata provider, queried only on the analysis worker */
 	public ImpexLanguageServer(final TypeSystemProvider types) {
+		this(types, bundledDocumentation());
+	}
+
+	private static Supplier<HoverDocumentation> bundledDocumentation() {
+		final HoverDocumentation bundled = HoverDocumentation.bundled();
+		return () -> bundled;
+	}
+
+	/** @param types document-scoped types; @param documentation immutable hover documentation snapshots */
+	public ImpexLanguageServer(final TypeSystemProvider types, final Supplier<HoverDocumentation> documentation) {
 		this.types = types;
+		this.documentation = documentation;
 	}
 
 	private static final class DocumentSnapshot {
@@ -115,6 +136,17 @@ public final class ImpexLanguageServer
 
 	@Override
 	public CompletableFuture<InitializeResult> initialize(final InitializeParams params) {
+		markdownHover = false;
+		if (params.getCapabilities() != null && params.getCapabilities().getTextDocument() != null
+				&& params.getCapabilities().getTextDocument().getHover() != null
+				&& params.getCapabilities().getTextDocument().getHover().getContentFormat() != null) {
+			for (final String format : params.getCapabilities().getTextDocument().getHover().getContentFormat()) {
+				if (MarkupKind.MARKDOWN.equals(format) || MarkupKind.PLAINTEXT.equals(format)) {
+					markdownHover = MarkupKind.MARKDOWN.equals(format);
+					break;
+				}
+			}
+		}
 		hierarchicalSymbols = params.getCapabilities() != null && params.getCapabilities().getTextDocument() != null
 				&& params.getCapabilities().getTextDocument().getDocumentSymbol() != null
 				&& Boolean.TRUE.equals(params.getCapabilities().getTextDocument().getDocumentSymbol()
@@ -125,21 +157,25 @@ public final class ImpexLanguageServer
 		capabilities.setDocumentFormattingProvider(true);
 		capabilities.setDocumentRangeFormattingProvider(true);
 		capabilities.setCompletionProvider(new CompletionOptions(false,
-				Arrays.asList(";", "(", "[", ",", ".", "$", "="))); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$ //$NON-NLS-6$ //$NON-NLS-7$
+				Arrays.asList(" ", ";", "(", "[", ",", ".", "$", "="))); //$NON-NLS-1$ //$NON-NLS-2$ //$NON-NLS-3$ //$NON-NLS-4$ //$NON-NLS-5$ //$NON-NLS-6$ //$NON-NLS-7$ //$NON-NLS-8$
 		capabilities.setDefinitionProvider(true);
 		capabilities.setHoverProvider(true);
 		capabilities.setDocumentSymbolProvider(true);
+		LOGGER.info(() -> String.format("Initialized ImpEx language server (markdownHover=%s, hierarchicalSymbols=%s)", //$NON-NLS-1$
+				Boolean.valueOf(markdownHover), Boolean.valueOf(hierarchicalSymbols)));
 		return CompletableFuture.completedFuture(new InitializeResult(capabilities));
 	}
 
 	@Override
 	public CompletableFuture<Object> shutdown() {
+		LOGGER.info("Shutting down ImpEx language server"); //$NON-NLS-1$
 		close();
 		return CompletableFuture.completedFuture(null);
 	}
 
 	@Override
 	public void exit() {
+		LOGGER.info("Exiting ImpEx language server"); //$NON-NLS-1$
 		close();
 	}
 
@@ -157,17 +193,24 @@ public final class ImpexLanguageServer
 	public synchronized void connect(final LanguageClient client) {
 		if (!closed) {
 			this.client = client;
+			LOGGER.info("Connected ImpEx language client"); //$NON-NLS-1$
 			dirtyDiagnostics.addAll(documents.keySet());
 			startDiagnostics();
+		} else {
+			LOGGER.fine("Ignoring client connection because server is closed"); //$NON-NLS-1$
 		}
 	}
 
 	@Override
 	public synchronized void didOpen(final DidOpenTextDocumentParams params) {
 		if (!closed) {
-			documents.put(params.getTextDocument().getUri(), new DocumentSnapshot(params.getTextDocument().getText(),
-					params.getTextDocument().getVersion()));
-			dirtyDiagnostics.add(params.getTextDocument().getUri());
+			final String uri = params.getTextDocument().getUri();
+			final int version = params.getTextDocument().getVersion();
+			final String text = params.getTextDocument().getText();
+			documents.put(uri, new DocumentSnapshot(text, version));
+			dirtyDiagnostics.add(uri);
+			LOGGER.info(() -> String.format("Opened document %s (version=%d, length=%d)", //$NON-NLS-1$
+					uri, Integer.valueOf(version), Integer.valueOf(text.length())));
 			startDiagnostics();
 		}
 	}
@@ -178,6 +221,8 @@ public final class ImpexLanguageServer
 		final DocumentSnapshot previous = documents.get(uri);
 		final Integer version = params.getTextDocument().getVersion();
 		if (closed || previous == null || version == null || version <= previous.version) {
+			LOGGER.fine(() -> String.format("Ignored change for %s (closed=%s, known=%s, version=%s)", //$NON-NLS-1$
+					uri, Boolean.valueOf(closed), Boolean.valueOf(previous != null), version));
 			return;
 		}
 		// Full synchronization is advertised; never format stale text after an unsupported ranged change.
@@ -185,13 +230,19 @@ public final class ImpexLanguageServer
 			if (change.getRange() != null) {
 				documents.remove(uri);
 				dirtyDiagnostics.remove(uri);
+				LOGGER.warning(() -> String.format(
+						"Rejected unsupported ranged change for %s (version=%d); cleared snapshot", //$NON-NLS-1$
+						uri, version));
 				publish(new PublishDiagnosticsParams(uri, new ArrayList<>()));
 				return;
 			}
 		}
 		if (!params.getContentChanges().isEmpty()) {
-			documents.put(uri, new DocumentSnapshot(params.getContentChanges().getLast().getText(), version));
+			final String text = params.getContentChanges().getLast().getText();
+			documents.put(uri, new DocumentSnapshot(text, version));
 			dirtyDiagnostics.add(uri);
+			LOGGER.info(() -> String.format("Changed document %s (version=%d, length=%d)", //$NON-NLS-1$
+					uri, version, Integer.valueOf(text.length())));
 			startDiagnostics();
 		}
 	}
@@ -201,6 +252,7 @@ public final class ImpexLanguageServer
 		final String uri = params.getTextDocument().getUri();
 		documents.remove(uri);
 		dirtyDiagnostics.remove(uri);
+		LOGGER.info(() -> String.format("Closed document %s", uri)); //$NON-NLS-1$
 		publish(new PublishDiagnosticsParams(uri, new ArrayList<>()));
 	}
 
@@ -221,14 +273,25 @@ public final class ImpexLanguageServer
 
 	@Override
 	public CompletableFuture<List<? extends TextEdit>> formatting(final DocumentFormattingParams params) {
-		return request(params.getTextDocument().getUri(), new ArrayList<>(),
-				(snapshot, cancelled) -> new ImpexFormatter().format(snapshot.text, null, cancelled));
+		final String uri = params.getTextDocument().getUri();
+		return request(uri, new ArrayList<>(), (snapshot, cancelled) -> {
+			final List<? extends TextEdit> edits = new ImpexFormatter().format(snapshot.text, null, cancelled);
+			LOGGER.info(() -> String.format("Formatted document %s (version=%d, edits=%d)", //$NON-NLS-1$
+					uri, Integer.valueOf(snapshot.version), Integer.valueOf(edits.size())));
+			return edits;
+		});
 	}
 
 	@Override
 	public CompletableFuture<List<? extends TextEdit>> rangeFormatting(final DocumentRangeFormattingParams params) {
-		return request(params.getTextDocument().getUri(), new ArrayList<>(),
-				(snapshot, cancelled) -> new ImpexFormatter().format(snapshot.text, params.getRange(), cancelled));
+		final String uri = params.getTextDocument().getUri();
+		return request(uri, new ArrayList<>(), (snapshot, cancelled) -> {
+			final List<? extends TextEdit> edits = new ImpexFormatter().format(snapshot.text, params.getRange(),
+					cancelled);
+			LOGGER.info(() -> String.format("Range-formatted document %s (version=%d, edits=%d)", //$NON-NLS-1$
+					uri, Integer.valueOf(snapshot.version), Integer.valueOf(edits.size())));
+			return edits;
+		});
 	}
 
 	@Override
@@ -238,7 +301,15 @@ public final class ImpexLanguageServer
 			final TypeCatalog catalog = types.getCatalog(uri);
 			final CompletionList proposals = new ImpexLanguageFeatures().complete(snapshot.text, params.getPosition(),
 					catalog, cancelled);
-			return completionReply(types.getCatalog(uri) == catalog ? proposals : ImpexLanguageFeatures.emptyCompletion());
+			final boolean staleCatalog = types.getCatalog(uri) != catalog;
+			final CompletionList result = staleCatalog ? ImpexLanguageFeatures.emptyCompletion() : proposals;
+			LOGGER.info(() -> String.format(
+					"Completed %s at %d:%d (catalogTypes=%d, items=%d, incomplete=%s, staleCatalog=%s)", //$NON-NLS-1$
+					uri, Integer.valueOf(params.getPosition().getLine()),
+					Integer.valueOf(params.getPosition().getCharacter()), Integer.valueOf(catalog.getTypes().size()),
+					Integer.valueOf(result.getItems().size()), Boolean.valueOf(result.isIncomplete()),
+					Boolean.valueOf(staleCatalog)));
+			return completionReply(result);
 		});
 	}
 
@@ -256,6 +327,9 @@ public final class ImpexLanguageServer
 					locations.add(location);
 				}
 			}
+			LOGGER.info(() -> String.format("Resolved definition for %s at %d:%d (locations=%d)", //$NON-NLS-1$
+					uri, Integer.valueOf(params.getPosition().getLine()),
+					Integer.valueOf(params.getPosition().getCharacter()), Integer.valueOf(locations.size())));
 			return definitionReply(locations);
 		});
 	}
@@ -265,24 +339,32 @@ public final class ImpexLanguageServer
 		final String uri = params.getTextDocument().getUri();
 		return request(uri, null, (snapshot, cancelled) -> {
 			final TypeCatalog catalog = types.getCatalog(uri);
-			final Hover hover = new ImpexLanguageFeatures().hover(snapshot.text, params.getPosition(), catalog, cancelled);
-			return types.getCatalog(uri) == catalog ? hover : null;
+			final Hover hover = new ImpexLanguageFeatures().hover(snapshot.text, params.getPosition(), catalog,
+					documentation.get(), markdownHover, cancelled);
+			final Hover result = types.getCatalog(uri) == catalog ? hover : null;
+			LOGGER.info(() -> String.format("Hover for %s at %d:%d (found=%s)", //$NON-NLS-1$
+					uri, Integer.valueOf(params.getPosition().getLine()),
+					Integer.valueOf(params.getPosition().getCharacter()), Boolean.valueOf(result != null)));
+			return result;
 		});
 	}
 
 	@Override
 	public CompletableFuture<List<Either<SymbolInformation, DocumentSymbol>>> documentSymbol(
 			final DocumentSymbolParams params) {
-		return request(params.getTextDocument().getUri(), new ArrayList<>(), (snapshot, cancelled) -> {
+		final String uri = params.getTextDocument().getUri();
+		return request(uri, new ArrayList<>(), (snapshot, cancelled) -> {
 			final List<Either<SymbolInformation, DocumentSymbol>> symbols = new ArrayList<>();
 			for (final DocumentSymbol symbol : new ImpexDocumentAnalysis().symbols(snapshot.text, cancelled)) {
 				if (hierarchicalSymbols) {
 					symbols.add(Either.forRight(symbol));
 				} else {
 					symbols.add(Either.forLeft(new SymbolInformation(symbol.getName(), symbol.getKind(),
-							new Location(params.getTextDocument().getUri(), symbol.getSelectionRange()))));
+							new Location(uri, symbol.getSelectionRange()))));
 				}
 			}
+			LOGGER.info(() -> String.format("Computed symbols for %s (version=%d, symbols=%d)", //$NON-NLS-1$
+					uri, Integer.valueOf(snapshot.version), Integer.valueOf(symbols.size())));
 			return symbols;
 		});
 	}
@@ -316,6 +398,8 @@ public final class ImpexLanguageServer
 						() -> closed || documents.get(uri) != snapshot);
 				synchronized (this) {
 					if (!closed && documents.get(uri) == snapshot) {
+						LOGGER.info(() -> String.format("Publishing diagnostics for %s (version=%d, count=%d)", //$NON-NLS-1$
+								uri, Integer.valueOf(snapshot.version), Integer.valueOf(diagnostics.size())));
 						publish(new PublishDiagnosticsParams(uri, diagnostics, snapshot.version));
 					}
 				}
@@ -335,6 +419,8 @@ public final class ImpexLanguageServer
 				client.publishDiagnostics(params);
 			} catch (final RuntimeException e) {
 				// A disconnected transport cannot receive notifications; reconnect supplies a new client.
+				LOGGER.log(Level.WARNING, e, () -> String.format(
+						"Failed to publish diagnostics for %s; disconnecting client", params.getUri())); //$NON-NLS-1$
 				client = null;
 			}
 		}
@@ -352,6 +438,8 @@ public final class ImpexLanguageServer
 			final BiFunction<DocumentSnapshot, BooleanSupplier, T> analyze) {
 		final DocumentSnapshot snapshot = documents.get(uri);
 		if (closed || snapshot == null) {
+			LOGGER.fine(() -> String.format("Skipped request for %s (closed=%s, snapshotPresent=%s)", //$NON-NLS-1$
+					uri, Boolean.valueOf(closed), Boolean.valueOf(snapshot != null)));
 			return CompletableFuture.completedFuture(empty);
 		}
 		final CompletableFuture<T> result = new CompletableFuture<>();
@@ -366,10 +454,12 @@ public final class ImpexLanguageServer
 						result.complete(closed || documents.get(uri) != snapshot ? empty : value);
 					}
 				} catch (final RuntimeException e) {
+					LOGGER.log(Level.WARNING, e, () -> String.format("Request failed for %s", uri)); //$NON-NLS-1$
 					result.completeExceptionally(e);
 				}
 			});
 		} catch (final RejectedExecutionException e) {
+			LOGGER.log(Level.WARNING, e, () -> String.format("Request queue full for %s", uri)); //$NON-NLS-1$
 			result.completeExceptionally(e);
 		}
 		return result;
@@ -378,6 +468,8 @@ public final class ImpexLanguageServer
 	/** Releases document state and cancels pending analysis when the connection stops. */
 	@Override
 	public synchronized void close() {
+		final int openDocuments = documents.size();
+		final int pendingRequests = pending.size();
 		closed = true;
 		documents.clear();
 		dirtyDiagnostics.clear();
@@ -387,5 +479,7 @@ public final class ImpexLanguageServer
 		}
 		executor.shutdownNow();
 		diagnosticExecutor.shutdownNow();
+		LOGGER.info(() -> String.format("Closed ImpEx language server (clearedDocuments=%d, cancelledRequests=%d)", //$NON-NLS-1$
+				Integer.valueOf(openDocuments), Integer.valueOf(pendingRequests)));
 	}
 }

@@ -7,7 +7,7 @@
 	<parent>
 		<groupId>com.hybris.hyeclipse</groupId>
 		<artifactId>com.hybris.hyeclipse.parent</artifactId>
-		<version>22.11.1-SNAPSHOT</version>
+		<version>22.11.1.RELEASE</version>
 	</parent>
 
 	<artifactId>com.hybris.hyeclipse.feature</artifactId>
@@ -16,10 +16,10 @@
 	<name>SAP Commerce Cloud - Eclipse plugin (feature)</name>
 	<description>SAP Commerce Cloud - Eclipse plugin (feature)</description>
 
-	<url>https://wiki.hybris.com/display/hyps/SAP+Hybris+Commerce+development+tools+for+Eclipse</url>
+	<url>https://github.com/SAP/hybris-commerce-eclipse-plugin</url>
 	<organization>
-		<name>SAP Expert Services</name>
-		<url>https://wiki.hybris.com/display/hyps</url>
+		<name>SAP SE</name>
+		<url>https://www.sap.com</url>
 	</organization>
 </project>
 

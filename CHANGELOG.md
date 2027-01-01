@@ -1,10 +1,28 @@
 # Changelog
 
-## Unreleased
+## v22.11.1 (release candidate; not published)
 
-- Replace the legacy ImpEx editor bundle with Generic Editor/TM4E/LSP4E language support.
-- Make **ImpEx Editor** the default for `.impex` files; preserve the existing new-file wizard command and shortcut.
-- Existing workspaces may need to reselect the editor and uninstall any independently installed legacy bundle.
+- Add a Type System view backed by cached, background indexing of generated Commerce models, refreshed after builds and imports.
+- Index and store the type system once when an import finishes instead of after every build; add **SAP > Re-index Type System** to rescan the generated models manually.
+- Replace the legacy ImpEx editor bundle with Generic Editor/TM4E/LSP4E support; make **ImpEx Editor** the default for `.impex` files while preserving the new-file wizard command and shortcut.
+- Add indexed type and attribute content assist, navigation, and Markdown hover documentation; existing workspaces may need to reselect the editor and uninstall any independently installed legacy bundle.
+- Improve platform import handling and type-system scanning.
+- Remove the HAC connection bundle (trust-all TLS, plain-text default credentials, outdated HttpClient/jsoup), the unbuilt property-configuration bundle, and the EMF beans editor and Beans Generation Wizard.
+- Use Apache Commons IO and Lang 3 from the Eclipse release instead of bundled 2016/2017 copies (commons-io 2.5 is affected by CVE-2021-29425); the update site now references the Eclipse 2026-09 repository so dependencies resolve during installation.
+- Stop deleting sources of extension modules that `extensioninfo.xml` does not declare; remove HMC module handling.
+- JUnit integration launches no longer bundle SAP Commerce binaries, keep `@RunWith` runners and run only the selected test method.
+- Merge the TSV Extended bundle into the TSV bundle; existing markers, commands and preferences keep working.
+- Extension wizard waits for the generating Ant build, can be cancelled and no longer blocks the UI thread.
+- Build, import and synchronize actions run as cancellable jobs and restore workspace auto-build afterwards.
+- Remove Spring IDE bean fixing, the unused Ant importer and Ant/debug UI dependencies.
+- Add CI (build, tests, JaCoCo coverage, REUSE) and CodeQL workflows; jars are now reproducible.
+
+### Distribution and verification
+
+This release candidate has not been published. GitHub publication is pending an
+authorized signed build. `mvn clean verify` passed on Java 21 against the Eclipse
+2026-09 target platform. Interactive installation and real Commerce workspace
+smoke tests have not been performed.
 
 ## v22.11.0 (18/11/2026)
 
