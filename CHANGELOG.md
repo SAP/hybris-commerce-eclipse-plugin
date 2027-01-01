@@ -3,6 +3,7 @@
 ## v22.11.1 (release candidate; not published)
 
 - Add a Type System view backed by cached, background indexing of generated Commerce models, refreshed after builds and imports.
+- Index and store the type system once when an import finishes instead of after every build; add **SAP > Re-index Type System** to rescan the generated models manually.
 - Replace the legacy ImpEx editor bundle with Generic Editor/TM4E/LSP4E support; make **ImpEx Editor** the default for `.impex` files while preserving the new-file wizard command and shortcut.
 - Add indexed type and attribute content assist, navigation, and Markdown hover documentation; existing workspaces may need to reselect the editor and uninstall any independently installed legacy bundle.
 - Improve platform import handling and type-system scanning.

@@ -5,6 +5,7 @@ Bundle-SymbolicName: com.hybris.hyeclipse.commons;singleton:=true
 Bundle-Version: 22.11.1.RELEASE
 Bundle-Activator: com.hybris.hyeclipse.commons.Activator
 Bundle-Vendor: SAP
+Bundle-Localization: plugin
 Require-Bundle: org.eclipse.ui,
  org.eclipse.core.runtime,
  org.eclipse.core.expressions,

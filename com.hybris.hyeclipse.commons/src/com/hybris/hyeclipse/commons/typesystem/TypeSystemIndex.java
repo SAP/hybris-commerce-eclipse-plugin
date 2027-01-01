@@ -44,6 +44,8 @@ public final class TypeSystemIndex implements IResourceChangeListener, ILaunches
 	private final TypeSystemRepository repository;
 	private final Job refreshJob;
 	private boolean active;
+	private int batchDepth;
+	private boolean refreshPending;
 	private String initializedHome;
 
 	/**
@@ -108,10 +110,44 @@ public final class TypeSystemIndex implements IResourceChangeListener, ILaunches
 		refreshJob.join(0, monitor);
 	}
 
-	/** Schedules a complete replacement scan after import or a build. */
+	/**
+	 * Schedules a complete replacement scan after import or a build. While a batch is open the request is only
+	 * remembered and {@link #endBatch()} schedules a single scan.
+	 */
 	public synchronized void requestRefresh() {
-		if (active) {
+		if (!active) {
+			return;
+		}
+		if (batchDepth > 0) {
+			refreshPending = true;
+		} else {
 			refreshJob.schedule(REFRESH_DELAY_MILLIS);
+		}
+	}
+
+	/**
+	 * Suspends automatic refreshes until the matching {@link #endBatch()}, so a long operation such as an import
+	 * is indexed and stored once. Calls may be nested.
+	 */
+	public synchronized void beginBatch() {
+		batchDepth++;
+	}
+
+	/** Closes a {@link #beginBatch()} and schedules one scan if a refresh was requested meanwhile. */
+	public synchronized void endBatch() {
+		if (batchDepth > 0 && --batchDepth == 0 && refreshPending) {
+			refreshPending = false;
+			requestRefresh();
+		}
+	}
+
+	/** Starts the index if it is not active, otherwise schedules an immediate complete scan, even during a batch. */
+	public synchronized void reindex() {
+		refreshPending = false;
+		if (active) {
+			refreshJob.schedule();
+		} else {
+			start();
 		}
 	}
 

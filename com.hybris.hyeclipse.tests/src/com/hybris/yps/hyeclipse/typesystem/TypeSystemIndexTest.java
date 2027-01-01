@@ -117,6 +117,37 @@ public class TypeSystemIndexTest {
 	}
 
 	@Test
+	public void batchDefersRefreshRequestsUntilTheBatchEnds() throws Exception {
+		index = new TypeSystemIndex(workspace, new TypeSystemRepository(temporary.newFolder("state")));
+		index.start();
+		index.awaitPendingRefresh(monitor);
+		index.beginBatch();
+		write("DealerModel.java", model("Dealer", "dealer"));
+		index.requestRefresh();
+		workspace.build(IncrementalProjectBuilder.INCREMENTAL_BUILD, monitor);
+		index.awaitPendingRefresh(monitor);
+		Assert.assertTrue(index.getSnapshot().getTypes().isEmpty());
+		index.endBatch();
+		index.awaitPendingRefresh(monitor);
+		Assert.assertEquals(Arrays.asList("Dealer"), index.getSnapshot().getAllTypeNames());
+	}
+
+	@Test
+	public void reindexStartsAnInactiveIndexAndRescansDuringABatch() throws Exception {
+		write("DealerModel.java", model("Dealer", "dealer"));
+		index = new TypeSystemIndex(workspace, new TypeSystemRepository(temporary.newFolder("state")));
+		index.reindex();
+		index.awaitPendingRefresh(monitor);
+		Assert.assertEquals(Arrays.asList("Dealer"), index.getSnapshot().getAllTypeNames());
+		index.beginBatch();
+		write("OtherModel.java", model("Other", "other"));
+		index.reindex();
+		index.awaitPendingRefresh(monitor);
+		index.endBatch();
+		Assert.assertEquals(Arrays.asList("Dealer", "Other"), index.getSnapshot().getAllTypeNames());
+	}
+
+	@Test
 	public void refreshesAfterAutomaticBuilds() throws Exception {
 		write("DealerModel.java", model("Dealer", "dealer"));
 		index = new TypeSystemIndex(workspace, new TypeSystemRepository(temporary.newFolder("state")));

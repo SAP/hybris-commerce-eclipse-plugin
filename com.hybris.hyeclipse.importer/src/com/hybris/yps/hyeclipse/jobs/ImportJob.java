@@ -48,6 +48,7 @@ import org.eclipse.ui.PlatformUI;
 import org.eclipse.ui.services.ISourceProviderService;
 
 import com.hybris.hyeclipse.commons.config.SystemConfig;
+import com.hybris.hyeclipse.commons.typesystem.TypeSystemIndex;
 import com.hybris.yps.hyeclipse.Activator;
 import com.hybris.yps.hyeclipse.CommandState;
 import com.hybris.yps.hyeclipse.preferences.AntJavaRuntime;
@@ -107,6 +108,9 @@ public class ImportJob extends Job {
 		final boolean autoBuild = ResourcesPlugin.getWorkspace().getDescription().isAutoBuilding();
 		boolean interrupted = false;
 		IStatus result = Status.OK_STATUS;
+		// Index and store the type system once, after the import and its builds have finished.
+		final TypeSystemIndex typeSystemIndex = com.hybris.hyeclipse.commons.Activator.getDefault().getTypeSystemIndex();
+		typeSystemIndex.beginBatch();
 		try {
 			setAutoBuild(false);
 			checkCanceled(monitor);
@@ -174,8 +178,10 @@ public class ImportJob extends Job {
 				result = new MultiStatus(Activator.PLUGIN_ID, IStatus.ERROR, new IStatus[] { result },
 						Messages.ImportPlatformWizard_autobuild_error + autoBuild, e);
 			}
+			final boolean waitInterrupted = autoBuild && awaitAutoBuild(monitor);
+			typeSystemIndex.endBatch();
 			progress.done();
-			if (interrupted || cleanupInterrupted) {
+			if (interrupted || cleanupInterrupted || waitInterrupted) {
 				Thread.currentThread().interrupt();
 			}
 		}
@@ -353,6 +359,25 @@ public class ImportJob extends Job {
 		if (interruptedDuringShutdown) {
 			Thread.currentThread().interrupt();
 		}
+	}
+
+	/** @return {@code true} if the wait was interrupted */
+	private static boolean awaitAutoBuild(final IProgressMonitor monitor) {
+		// Forward only cancellation so the wait does not replace the import's task name.
+		final IProgressMonitor waitMonitor = new NullProgressMonitor() {
+			@Override
+			public boolean isCanceled() {
+				return monitor.isCanceled();
+			}
+		};
+		try {
+			Job.getJobManager().join(ResourcesPlugin.FAMILY_AUTO_BUILD, waitMonitor);
+		} catch (InterruptedException e) {
+			return true;
+		} catch (OperationCanceledException e) {
+			// Canceled import: index what exists without waiting for the build.
+		}
+		return false;
 	}
 
 	private void setAutoBuild(final boolean enabled) throws CoreException {
