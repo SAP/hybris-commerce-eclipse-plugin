@@ -489,12 +489,12 @@ public class TypeSystemView extends ViewPart {
 		public String getText(final Object element) {
 			if (element instanceof YType) {
 				final YType type = (YType) element;
-				Activator.getDefault().log(String.format("type: %s", type.getCode()));
+				Activator.log(String.format("type: %s", type.getCode()));
 				return type.getCode();
 			}
 			if (element instanceof AttributeNode) {
 				final YAttributeDescriptor descriptor = ((AttributeNode) element).descriptor;
-				Activator.getDefault().log(String.format("attribute: %s", descriptor));
+				Activator.log(String.format("attribute: %s.%s : %s", descriptor.getDeclaringClass(), descriptor.getQualifier(), simpleTypeName(descriptor.getJavaType())));
 				return descriptor.getQualifier() + " : " + simpleTypeName(descriptor.getJavaType()); //$NON-NLS-1$
 			}
 			return super.getText(element);

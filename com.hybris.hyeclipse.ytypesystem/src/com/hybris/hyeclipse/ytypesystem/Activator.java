@@ -20,6 +20,7 @@ import java.util.HashSet;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
 
 import org.eclipse.core.runtime.CoreException;
@@ -210,11 +211,11 @@ public class Activator extends AbstractUIPlugin {
 	}
 
 	public static void log(String msg) {
-		getDefault().log(msg, null);
+		Activator.logError(msg, null);
 	}
 
 	public static void logError(String msg, Exception e) {
-		getDefault().log(msg, e);
+		Optional.ofNullable(getDefault()).ifPresent(p -> p.log(msg, e));
 	}
 
 	public void log(String msg, Exception e) {
